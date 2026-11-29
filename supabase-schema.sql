@@ -379,3 +379,76 @@ BEGIN
         END;
     END LOOP;
 END $$;
+
+-- =========================================================================
+-- 9. onboarding_agents & agent_dj_referrals — Field agent onboarding & self-funding referral system
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS public.onboarding_agents (
+    id TEXT PRIMARY KEY,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL UNIQUE,
+    agent_code TEXT NOT NULL UNIQUE,
+    bank_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('pending', 'active', 'suspended')),
+    total_djs_onboarded INTEGER NOT NULL DEFAULT 0,
+    total_djs_activated INTEGER NOT NULL DEFAULT 0,
+    locked_bounty_balance NUMERIC NOT NULL DEFAULT 0,
+    available_payout_balance NUMERIC NOT NULL DEFAULT 0,
+    lifetime_earnings NUMERIC NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_onboarding_agents_code ON public.onboarding_agents(agent_code);
+CREATE INDEX IF NOT EXISTS idx_onboarding_agents_status ON public.onboarding_agents(status);
+
+DROP TRIGGER IF EXISTS trigger_onboarding_agents_timestamp ON public.onboarding_agents;
+CREATE TRIGGER trigger_onboarding_agents_timestamp
+BEFORE UPDATE ON public.onboarding_agents
+FOR EACH ROW
+EXECUTE FUNCTION public.set_updated_at_timestamp();
+
+CREATE TABLE IF NOT EXISTS public.agent_dj_referrals (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    agent_id TEXT NOT NULL REFERENCES public.onboarding_agents(id) ON DELETE RESTRICT,
+    dj_id TEXT NOT NULL UNIQUE REFERENCES public.djs(id) ON DELETE CASCADE,
+    bounty_amount NUMERIC NOT NULL DEFAULT 3000,
+    -- Financial constraint: Agent bounty unlocks ONLY after the platform has earned this much in platform commission from this DJ
+    platform_earnings_threshold NUMERIC NOT NULL DEFAULT 6000,
+    platform_earnings_accumulated NUMERIC NOT NULL DEFAULT 0,
+    dj_gross_earnings_accumulated NUMERIC NOT NULL DEFAULT 0,
+    bounty_status TEXT NOT NULL DEFAULT 'locked' CHECK (bounty_status IN ('locked', 'unlocked', 'paid')),
+    unlocked_at TIMESTAMPTZ,
+    -- Percentage of platform's cut that goes to the agent on each session (e.g. 20% of platform earnings = 2% of overall volume)
+    agent_rev_share_percent_of_platform NUMERIC(5,2) NOT NULL DEFAULT 20.00 CHECK (agent_rev_share_percent_of_platform >= 0 AND agent_rev_share_percent_of_platform <= 100),
+    rev_share_active_until TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_dj_referrals_agent_id ON public.agent_dj_referrals(agent_id);
+CREATE INDEX IF NOT EXISTS idx_agent_dj_referrals_dj_id ON public.agent_dj_referrals(dj_id);
+CREATE INDEX IF NOT EXISTS idx_agent_dj_referrals_bounty_status ON public.agent_dj_referrals(bounty_status);
+
+DROP TRIGGER IF EXISTS trigger_agent_dj_referrals_timestamp ON public.agent_dj_referrals;
+CREATE TRIGGER trigger_agent_dj_referrals_timestamp
+BEFORE UPDATE ON public.agent_dj_referrals
+FOR EACH ROW
+EXECUTE FUNCTION public.set_updated_at_timestamp();
+
+CREATE TABLE IF NOT EXISTS public.agent_payout_batches (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    agent_id TEXT NOT NULL REFERENCES public.onboarding_agents(id) ON DELETE RESTRICT,
+    period_label TEXT NOT NULL,
+    bounty_amount NUMERIC NOT NULL DEFAULT 0,
+    rev_share_amount NUMERIC NOT NULL DEFAULT 0,
+    total_payout NUMERIC NOT NULL DEFAULT 0,
+    paystack_transfer_reference TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'paid', 'failed')),
+    disbursed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_payout_batches_agent_id ON public.agent_payout_batches(agent_id);
+CREATE INDEX IF NOT EXISTS idx_agent_payout_batches_period ON public.agent_payout_batches(period_label);

@@ -55,11 +55,17 @@ function LoginFormContent() {
   // Form tab: 'login' | 'signup'
   const [authTab, setAuthTab] = useState<'login' | 'signup'>('login');
 
-  // Role toggle: 'guest' | 'dj' | 'venue' (Sync with URL query param ?role=guest, ?role=dj, or ?role=venue)
+  // Role toggle: 'guest' | 'dj' | 'venue' | 'agent' (Sync with URL query param ?role=guest, ?role=dj, ?role=venue, or ?role=agent)
   const roleParam = searchParams.get('role');
   const redirectParam = searchParams.get('redirect');
-  const [role, setRole] = useState<'guest' | 'dj' | 'venue'>(
-    roleParam === 'guest' ? 'guest' : roleParam === 'venue' ? 'venue' : 'dj'
+  const [role, setRole] = useState<'guest' | 'dj' | 'venue' | 'agent'>(
+    roleParam === 'guest'
+      ? 'guest'
+      : roleParam === 'venue'
+      ? 'venue'
+      : roleParam === 'agent'
+      ? 'agent'
+      : 'dj'
   );
 
   useEffect(() => {
@@ -71,6 +77,9 @@ function LoginFormContent() {
       setScreen('form');
     } else if (roleParam === 'dj') {
       setRole('dj');
+      setScreen('form');
+    } else if (roleParam === 'agent') {
+      setRole('agent');
       setScreen('form');
     }
   }, [roleParam]);
@@ -97,8 +106,85 @@ function LoginFormContent() {
   const clubImage =
     'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop';
 
+  const handleUnifiedLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    const emailVal = emailOrPhone.trim();
+    if (!emailVal) {
+      setErrorMessage('Please enter your email address');
+      return;
+    }
+    if (!password) {
+      setErrorMessage('Please enter your password');
+      return;
+    }
+
+    setIsSubmitting(true);
+    const isEmail = emailVal.includes('@');
+    const supabase = getSupabaseClient();
+
+    if (isEmail && supabase) {
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: emailVal,
+          password,
+        });
+
+        if (error) {
+          setErrorMessage(error.message);
+          setIsSubmitting(false);
+          return;
+        }
+
+        const detectedRole = data.user?.user_metadata?.role || (data.user?.email?.includes('dj') ? 'dj' : 'guest');
+        const loggedInName = data.user?.user_metadata?.name || emailVal.split('@')[0];
+
+        setIsSubmitting(false);
+
+        if (detectedRole === 'dj') {
+          loginAsDj(data.user?.id);
+          router.push(redirectParam || '/dj/workstation');
+        } else if (detectedRole === 'agent') {
+          registerOrUpdateGuest(loggedInName, emailVal);
+          router.push('/agent');
+        } else if (detectedRole === 'venue') {
+          router.push('/venue');
+        } else if (detectedRole === 'super_admin' || detectedRole === 'admin') {
+          router.push('/admin');
+        } else {
+          registerOrUpdateGuest(loggedInName, emailVal);
+          router.push(redirectParam || '/booth');
+        }
+        return;
+      } catch (err: any) {
+        setErrorMessage(err?.message || 'Login failed');
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    // Local fallback for offline / mock testing
+    if (role === 'dj' || emailVal.toLowerCase().includes('dj')) {
+      loginAsDj();
+      setIsSubmitting(false);
+      router.push(redirectParam || '/dj/workstation');
+    } else if (role === 'agent' || emailVal.toLowerCase().includes('agent')) {
+      registerOrUpdateGuest('Field Officer', emailVal);
+      setIsSubmitting(false);
+      router.push('/agent');
+    } else {
+      registerOrUpdateGuest('Guest', emailVal);
+      setIsSubmitting(false);
+      router.push(redirectParam || '/booth');
+    }
+  };
+
   const handleGuestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authTab === 'login') {
+      return handleUnifiedLogin(e);
+    }
     setErrorMessage(null);
 
     if (authTab === 'signup' && !name.trim()) {
@@ -133,12 +219,12 @@ function LoginFormContent() {
               email: emailVal,
               password,
               name: finalName,
-              role: 'guest',
+              role: role === 'agent' ? 'agent' : role === 'venue' ? 'venue' : 'guest',
             }),
           });
           const result = await res.json();
           if (!res.ok) {
-            setErrorMessage(result.error || 'Failed to create guest account');
+            setErrorMessage(result.error || `Failed to create ${role} account`);
             setIsSubmitting(false);
             return;
           }
@@ -162,7 +248,7 @@ function LoginFormContent() {
       }
       registerOrUpdateGuest(finalName, emailVal);
       setIsSubmitting(false);
-      router.push(redirectParam || '/booth');
+      router.push(redirectParam || (role === 'agent' ? '/agent' : role === 'venue' ? '/venue' : '/booth'));
     } else {
       // Login
       if (isEmail && supabase) {
@@ -179,9 +265,10 @@ function LoginFormContent() {
           }
 
           const loggedInName = data.user?.user_metadata?.name || finalName;
+          const userRole = data.user?.user_metadata?.role || role;
           registerOrUpdateGuest(loggedInName, emailVal);
           setIsSubmitting(false);
-          router.push(redirectParam || '/booth');
+          router.push(redirectParam || (userRole === 'agent' ? '/agent' : '/booth'));
           return;
         } catch (err: any) {
           setErrorMessage(err?.message || 'Login failed');
@@ -385,65 +472,30 @@ function LoginFormContent() {
         {/* RIGHT COLUMN: Authentication Form Card */}
         <div className="relative w-5/12 flex items-center justify-center p-8 lg:p-12 bg-[#efece4] text-[#111915]">
           <div className="w-full max-w-md space-y-6">
-            {/* Top Switcher: DJ Booth Console vs Club Guest */}
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-2xl font-black tracking-tight text-[#0a1a14]">
-                  {role === 'dj' ? 'DJ Booth Sign In' : role === 'venue' ? 'Venue Owner' : 'Guest Account'}
-                </h2>
-                <p className="text-xs text-[#6e685b] mt-0.5">
-                  {role === 'dj'
-                    ? 'Enter your resident credentials to manage the queue'
-                    : role === 'venue'
-                    ? 'Manage your lounge splits and resident selectors'
-                    : 'Sign in to request songs and tip the DJ'}
-                </p>
-              </div>
-
-              {/* Role Toggle Pill */}
-              <div className="flex bg-[#ded9cb] p-1 rounded-2xl border border-black/5 text-xs font-bold text-[#443f34]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole('dj');
-                    setErrorMessage(null);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
-                    role === 'dj'
-                      ? 'bg-[#07241b] text-white shadow-sm'
-                      : 'hover:text-[#07241b]'
-                  }`}
-                >
-                  DJ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole('guest');
-                    setErrorMessage(null);
-                  }}
-                  className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
-                    role === 'guest'
-                      ? 'bg-[#07241b] text-white shadow-sm'
-                      : 'hover:text-[#07241b]'
-                  }`}
-                >
-                  Guest
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    router.push('/venue');
-                  }}
-                  className={`px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
-                    role === 'venue'
-                      ? 'bg-[#07241b] text-white shadow-sm'
-                      : 'hover:text-[#07241b]'
-                  }`}
-                >
-                  Venue
-                </button>
-              </div>
+            {/* Top Header */}
+            <div>
+              <h2 className="text-2xl font-black tracking-tight text-[#0a1a14]">
+                {authTab === 'login'
+                  ? 'Welcome Back'
+                  : role === 'dj'
+                  ? 'DJ Booth Registration'
+                  : role === 'venue'
+                  ? 'Venue Owner'
+                  : role === 'agent'
+                  ? 'Field Officer Application'
+                  : 'Create Guest Account'}
+              </h2>
+              <p className="text-xs text-[#6e685b] mt-0.5">
+                {authTab === 'login'
+                  ? 'Sign in to access your dashboard, queue, or portal'
+                  : role === 'dj'
+                  ? 'Enter your resident credentials to register your booth'
+                  : role === 'venue'
+                  ? 'Manage your lounge splits and resident selectors'
+                  : role === 'agent'
+                  ? 'Register as an onboarding officer to recruit DJs and earn'
+                  : 'Sign up to request songs and tip the DJ'}
+              </p>
             </div>
 
             {/* Elevated Form Card */}
@@ -480,27 +532,156 @@ function LoginFormContent() {
                 </button>
               </div>
 
-              {/* Form Content */}
-              {role === 'dj' ? (
-                <form onSubmit={handleDjSubmit} className="space-y-4">
-                  {authTab === 'signup' && (
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-[#1a2520] block">
-                        DJ Stage Name
-                      </label>
-                      <div className="relative flex items-center">
-                        <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
-                        <input
-                          type="text"
-                          required
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder="DJ Spinall / Kofi Beats"
-                          className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
-                        />
-                      </div>
+              {/* Role Toggle Pill inside Signup Card right before input fields */}
+              {authTab === 'signup' && (
+                <div className="space-y-1.5 pb-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-[#6e685b] block">
+                    Choose Account Type
+                  </label>
+                  <div className="grid grid-cols-4 bg-[#f4f2ec] p-1 rounded-2xl border border-[#e5e1d6] text-xs font-bold text-[#443f34]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('guest');
+                        setErrorMessage(null);
+                      }}
+                      className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                        role === 'guest'
+                          ? 'bg-[#07241b] text-white shadow-sm'
+                          : 'hover:text-[#07241b]'
+                      }`}
+                    >
+                      Guest
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('dj');
+                        setErrorMessage(null);
+                      }}
+                      className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                        role === 'dj'
+                          ? 'bg-[#07241b] text-white shadow-sm'
+                          : 'hover:text-[#07241b]'
+                      }`}
+                    >
+                      DJ Booth
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('agent');
+                        setErrorMessage(null);
+                      }}
+                      className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                        role === 'agent'
+                          ? 'bg-[#07241b] text-white shadow-sm'
+                          : 'hover:text-[#07241b]'
+                      }`}
+                    >
+                      Agent
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('venue');
+                        setErrorMessage(null);
+                      }}
+                      className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                        role === 'venue'
+                          ? 'bg-[#07241b] text-white shadow-sm'
+                          : 'hover:text-[#07241b]'
+                      }`}
+                    >
+                      Venue
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Form Content: Unified Login when authTab === 'login', role-specific when signup */}
+              {authTab === 'login' ? (
+                <form onSubmit={handleUnifiedLogin} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#1a2520] block">
+                      Email Address
+                    </label>
+                    <div className="relative flex items-center">
+                      <Mail className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                      <input
+                        type="email"
+                        required
+                        value={emailOrPhone}
+                        onChange={(e) => setEmailOrPhone(e.target.value)}
+                        placeholder="you@domain.com"
+                        className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#1a2520] block">
+                      Password
+                    </label>
+                    <div className="relative flex items-center">
+                      <Lock className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                      <input
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••••••"
+                        className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotEmail(emailOrPhone);
+                        setShowForgotModal(true);
+                        setForgotSubmitted(false);
+                      }}
+                      className="text-[11px] font-bold text-[#0d281f] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+
+                  {errorMessage && (
+                    <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-medium">
+                      {errorMessage}
                     </div>
                   )}
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full h-12 rounded-xl bg-[#07241b] hover:bg-[#0c3529] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest shadow-md hover:shadow-lg active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
+                  >
+                    {isSubmitting ? 'Authenticating...' : 'SIGN IN'}
+                  </button>
+                </form>
+              ) : role === 'dj' ? (
+                <form onSubmit={handleDjSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#1a2520] block">
+                      DJ Stage Name
+                    </label>
+                    <div className="relative flex items-center">
+                      <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                      <input
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="DJ Spinall / Kofi Beats"
+                        className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                      />
+                    </div>
+                  </div>
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-[#1a2520] block">
@@ -536,51 +717,33 @@ function LoginFormContent() {
                     </div>
                   </div>
 
-                  {authTab === 'signup' && (
-                    <div className="pt-1 flex items-start gap-2.5">
-                      <input
-                        type="checkbox"
-                        id="terms-dj-desktop"
-                        checked={agreedToTerms}
-                        onChange={(e) => setAgreedToTerms(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
-                      />
-                      <label htmlFor="terms-dj-desktop" className="text-[11px] text-[#4a4539] leading-tight select-none">
-                        I agree to the{' '}
-                        <button
-                          type="button"
-                          onClick={() => setShowLegalModal('terms')}
-                          className="text-[#07241b] font-bold underline hover:opacity-80"
-                        >
-                          DJ Performer Agreement
-                        </button>{' '}
-                        and{' '}
-                        <button
-                          type="button"
-                          onClick={() => setShowLegalModal('privacy')}
-                          className="text-[#07241b] font-bold underline hover:opacity-80"
-                        >
-                          Privacy Policy
-                        </button>.
-                      </label>
-                    </div>
-                  )}
-
-                  {authTab === 'login' && (
-                    <div className="text-right">
+                  <div className="pt-1 flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      id="terms-dj-desktop"
+                      checked={agreedToTerms}
+                      onChange={(e) => setAgreedToTerms(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
+                    />
+                    <label htmlFor="terms-dj-desktop" className="text-[11px] text-[#4a4539] leading-tight select-none">
+                      I agree to the{' '}
                       <button
                         type="button"
-                        onClick={() => {
-                          setForgotEmail(emailOrPhone);
-                          setShowForgotModal(true);
-                          setForgotSubmitted(false);
-                        }}
-                        className="text-[11px] font-bold text-[#0d281f] hover:underline cursor-pointer"
+                        onClick={() => setShowLegalModal('terms')}
+                        className="text-[#07241b] font-bold underline hover:opacity-80"
                       >
-                        Forgot password?
-                      </button>
-                    </div>
-                  )}
+                        DJ Performer Agreement
+                      </button>{' '}
+                      and{' '}
+                      <button
+                        type="button"
+                        onClick={() => setShowLegalModal('privacy')}
+                        className="text-[#07241b] font-bold underline hover:opacity-80"
+                      >
+                        Privacy Policy
+                      </button>.
+                    </label>
+                  </div>
 
                   {errorMessage && (
                     <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-medium">
@@ -590,37 +753,41 @@ function LoginFormContent() {
 
                   <button
                     type="submit"
-                    disabled={isSubmitting || (authTab === 'signup' && !agreedToTerms)}
+                    disabled={isSubmitting || !agreedToTerms}
                     className="w-full h-12 rounded-xl bg-[#07241b] hover:bg-[#0c3529] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest shadow-md hover:shadow-lg active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
                   >
-                    {isSubmitting
-                      ? 'Please wait...'
-                      : authTab === 'login'
-                      ? 'SIGN IN TO BOOTH CONSOLE'
-                      : 'CREATE DJ ACCOUNT'}
+                    {isSubmitting ? 'Please wait...' : 'CREATE DJ ACCOUNT'}
                   </button>
                 </form>
               ) : (
-                /* Guest form on desktop */
+                /* Guest / Agent form on desktop signup */
                 <form onSubmit={handleGuestSubmit} className="space-y-4">
-                  {authTab === 'signup' && (
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-[#1a2520] block">
-                        Full Name
-                      </label>
-                      <div className="relative flex items-center">
-                        <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
-                        <input
-                          type="text"
-                          required
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder="Alex Rivers"
-                          className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
-                        />
-                      </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-[#1a2520] block">
+                      {role === 'agent'
+                        ? 'Full Name (Field Officer)'
+                        : role === 'venue'
+                        ? 'Lounge / Venue Name'
+                        : 'Full Name'}
+                    </label>
+                    <div className="relative flex items-center">
+                      <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                      <input
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder={
+                          role === 'agent'
+                            ? 'Tunde Adeleke'
+                            : role === 'venue'
+                            ? 'Skyline Lounge & Bar'
+                            : 'Alex Rivers'
+                        }
+                        className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                      />
                     </div>
-                  )}
+                  </div>
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-[#1a2520] block">
@@ -633,7 +800,7 @@ function LoginFormContent() {
                         required
                         value={emailOrPhone}
                         onChange={(e) => setEmailOrPhone(e.target.value)}
-                        placeholder="alex.rivers@icloud.com"
+                        placeholder={role === 'agent' ? 'agent@domain.com' : 'alex.rivers@icloud.com'}
                         className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
                       />
                     </div>
@@ -656,51 +823,33 @@ function LoginFormContent() {
                     </div>
                   </div>
 
-                  {authTab === 'signup' && (
-                    <div className="pt-1 flex items-start gap-2.5">
-                      <input
-                        type="checkbox"
-                        id="terms-guest-desktop"
-                        checked={agreedToTerms}
-                        onChange={(e) => setAgreedToTerms(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
-                      />
-                      <label htmlFor="terms-guest-desktop" className="text-[11px] text-[#4a4539] leading-tight select-none">
-                        I agree to the{' '}
-                        <button
-                          type="button"
-                          onClick={() => setShowLegalModal('terms')}
-                          className="text-[#07241b] font-bold underline hover:opacity-80"
-                        >
-                          Terms of Service
-                        </button>{' '}
-                        and{' '}
-                        <button
-                          type="button"
-                          onClick={() => setShowLegalModal('privacy')}
-                          className="text-[#07241b] font-bold underline hover:opacity-80"
-                        >
-                          Privacy Policy
-                        </button>.
-                      </label>
-                    </div>
-                  )}
-
-                  {authTab === 'login' && (
-                    <div className="text-right">
+                  <div className="pt-1 flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      id="terms-guest-desktop"
+                      checked={agreedToTerms}
+                      onChange={(e) => setAgreedToTerms(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
+                    />
+                    <label htmlFor="terms-guest-desktop" className="text-[11px] text-[#4a4539] leading-tight select-none">
+                      I agree to the{' '}
                       <button
                         type="button"
-                        onClick={() => {
-                          setForgotEmail(emailOrPhone);
-                          setShowForgotModal(true);
-                          setForgotSubmitted(false);
-                        }}
-                        className="text-[11px] font-bold text-[#0d281f] hover:underline cursor-pointer"
+                        onClick={() => setShowLegalModal('terms')}
+                        className="text-[#07241b] font-bold underline hover:opacity-80"
                       >
-                        Forgot password?
-                      </button>
-                    </div>
-                  )}
+                        Terms of Service
+                      </button>{' '}
+                      and{' '}
+                      <button
+                        type="button"
+                        onClick={() => setShowLegalModal('privacy')}
+                        className="text-[#07241b] font-bold underline hover:opacity-80"
+                      >
+                        Privacy Policy
+                      </button>.
+                    </label>
+                  </div>
 
                   {errorMessage && (
                     <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-medium">
@@ -710,13 +859,15 @@ function LoginFormContent() {
 
                   <button
                     type="submit"
-                    disabled={isSubmitting || (authTab === 'signup' && !agreedToTerms)}
+                    disabled={isSubmitting || !agreedToTerms}
                     className="w-full h-12 rounded-xl bg-[#07241b] hover:bg-[#0c3529] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest shadow-md hover:shadow-lg active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
                   >
                     {isSubmitting
                       ? 'Please wait...'
-                      : authTab === 'login'
-                      ? 'SIGN IN AS GUEST'
+                      : role === 'agent'
+                      ? 'BECOME FIELD OFFICER'
+                      : role === 'venue'
+                      ? 'REGISTER VENUE LOUNGE'
                       : 'CREATE GUEST ACCOUNT'}
                   </button>
                 </form>
@@ -841,51 +992,6 @@ function LoginFormContent() {
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-
-                {/* Role Switcher Pill: Guest vs DJ vs Venue */}
-                <div className="flex bg-black/40 backdrop-blur-md p-0.5 rounded-full border border-white/10 text-[11px] font-semibold text-white/80">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole('guest');
-                      setErrorMessage(null);
-                    }}
-                    className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
-                      role === 'guest'
-                        ? 'bg-white text-zinc-950 font-bold shadow-sm'
-                        : 'hover:text-white'
-                    }`}
-                  >
-                    Guest
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole('dj');
-                      setErrorMessage(null);
-                    }}
-                    className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
-                      role === 'dj'
-                        ? 'bg-white text-zinc-950 font-bold shadow-sm'
-                        : 'hover:text-white'
-                    }`}
-                  >
-                    DJ Booth
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      router.push('/venue');
-                    }}
-                    className={`px-2.5 py-1 rounded-full transition-all cursor-pointer ${
-                      role === 'venue'
-                        ? 'bg-white text-zinc-950 font-bold shadow-sm'
-                        : 'hover:text-white'
-                    }`}
-                  >
-                    Venue
-                  </button>
-                </div>
               </div>
 
               {/* Brand Center Emblem */}
@@ -903,7 +1009,13 @@ function LoginFormContent() {
                   QueMyDJ
                 </h2>
                 <span className="text-[11px] text-white/85 font-medium">
-                  {role === 'guest' ? 'Club Guest App' : 'Resident Booth Console'}
+                  {authTab === 'login'
+                    ? 'Central Sign In Portal'
+                    : role === 'guest'
+                    ? 'Club Guest App'
+                    : role === 'agent'
+                    ? 'Field Onboarding Officer'
+                    : 'Resident Booth Console'}
                 </span>
               </div>
             </div>
@@ -944,26 +1056,168 @@ function LoginFormContent() {
                   </button>
                 </div>
 
-                {role === 'guest' ? (
-                  <form onSubmit={handleGuestSubmit} className="space-y-3.5">
-                    {authTab === 'signup' && (
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-[#1a2520] block">
-                          Full Name
-                        </label>
-                        <div className="relative flex items-center">
-                          <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
-                          <input
-                            type="text"
-                            required
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="Alex Rivers"
-                            className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
-                          />
-                        </div>
+                {/* Mobile Role Switcher Pill: Inside Signup Card right before inputs */}
+                {authTab === 'signup' && (
+                  <div className="space-y-1 pb-2">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-[#6e685b] block">
+                      Choose Account Type
+                    </label>
+                    <div className="grid grid-cols-4 bg-[#f4f2ec] p-0.5 rounded-2xl border border-[#e5e1d6] text-[11px] font-bold text-[#443f34]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRole('guest');
+                          setErrorMessage(null);
+                        }}
+                        className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                          role === 'guest'
+                            ? 'bg-[#07241b] text-white shadow-sm'
+                            : 'hover:text-[#07241b]'
+                        }`}
+                      >
+                        Guest
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRole('dj');
+                          setErrorMessage(null);
+                        }}
+                        className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                          role === 'dj'
+                            ? 'bg-[#07241b] text-white shadow-sm'
+                            : 'hover:text-[#07241b]'
+                        }`}
+                      >
+                        DJ Booth
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRole('agent');
+                          setErrorMessage(null);
+                        }}
+                        className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                          role === 'agent'
+                            ? 'bg-[#07241b] text-white shadow-sm'
+                            : 'hover:text-[#07241b]'
+                        }`}
+                      >
+                        Agent
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRole('venue');
+                          setErrorMessage(null);
+                        }}
+                        className={`py-1.5 rounded-xl transition-all text-center cursor-pointer ${
+                          role === 'venue'
+                            ? 'bg-[#07241b] text-white shadow-sm'
+                            : 'hover:text-[#07241b]'
+                        }`}
+                      >
+                        Venue
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Mobile Form Content: Unified Login when login, role-specific when signup */}
+                {authTab === 'login' ? (
+                  <form onSubmit={handleUnifiedLogin} className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[#1a2520] block">
+                        Email Address
+                      </label>
+                      <div className="relative flex items-center">
+                        <Mail className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                        <input
+                          type="email"
+                          required
+                          value={emailOrPhone}
+                          onChange={(e) => setEmailOrPhone(e.target.value)}
+                          placeholder="you@domain.com"
+                          className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[#1a2520] block">
+                        Password
+                      </label>
+                      <div className="relative flex items-center">
+                        <Lock className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                        <input
+                          type="password"
+                          required
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••••••"
+                          className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="text-right pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForgotEmail(emailOrPhone);
+                          setShowForgotModal(true);
+                          setForgotSubmitted(false);
+                        }}
+                        className="text-[11px] font-bold text-[#0d281f] hover:underline cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+
+                    {errorMessage && (
+                      <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-medium">
+                        {errorMessage}
                       </div>
                     )}
+
+                    <div className="pt-2">
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="w-full h-12 rounded-xl bg-[#07241b] hover:bg-[#0c3529] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest shadow-md hover:shadow-lg active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
+                      >
+                        {isSubmitting ? 'Authenticating...' : 'SIGN IN'}
+                      </button>
+                    </div>
+                  </form>
+                ) : role === 'guest' || role === 'agent' || role === 'venue' ? (
+                  <form onSubmit={handleGuestSubmit} className="space-y-3.5">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[#1a2520] block">
+                        {role === 'agent'
+                          ? 'Full Name (Field Officer)'
+                          : role === 'venue'
+                          ? 'Lounge / Venue Name'
+                          : 'Full Name'}
+                      </label>
+                      <div className="relative flex items-center">
+                        <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                        <input
+                          type="text"
+                          required
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder={
+                            role === 'agent'
+                              ? 'Tunde Adeleke'
+                              : role === 'venue'
+                              ? 'Skyline Lounge & Bar'
+                              : 'Alex Rivers'
+                          }
+                          className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                        />
+                      </div>
+                    </div>
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-[#1a2520] block">
@@ -999,51 +1253,33 @@ function LoginFormContent() {
                       </div>
                     </div>
 
-                    {authTab === 'signup' && (
-                      <div className="pt-1 flex items-start gap-2.5">
-                        <input
-                          type="checkbox"
-                          id="terms-guest-mobile"
-                          checked={agreedToTerms}
-                          onChange={(e) => setAgreedToTerms(e.target.checked)}
-                          className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
-                        />
-                        <label htmlFor="terms-guest-mobile" className="text-[11px] text-[#4a4539] leading-tight select-none">
-                          I agree to the{' '}
-                          <button
-                            type="button"
-                            onClick={() => setShowLegalModal('terms')}
-                            className="text-[#07241b] font-bold underline hover:opacity-80"
-                          >
-                            Terms of Service
-                          </button>{' '}
-                          and{' '}
-                          <button
-                            type="button"
-                            onClick={() => setShowLegalModal('privacy')}
-                            className="text-[#07241b] font-bold underline hover:opacity-80"
-                          >
-                            Privacy Policy
-                          </button>.
-                        </label>
-                      </div>
-                    )}
-
-                    {authTab === 'login' && (
-                      <div className="text-right pt-0.5">
+                    <div className="pt-1 flex items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        id="terms-guest-mobile"
+                        checked={agreedToTerms}
+                        onChange={(e) => setAgreedToTerms(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
+                      />
+                      <label htmlFor="terms-guest-mobile" className="text-[11px] text-[#4a4539] leading-tight select-none">
+                        I agree to the{' '}
                         <button
                           type="button"
-                          onClick={() => {
-                            setForgotEmail(emailOrPhone);
-                            setShowForgotModal(true);
-                            setForgotSubmitted(false);
-                          }}
-                          className="text-[11px] font-bold text-[#0d281f] hover:underline cursor-pointer"
+                          onClick={() => setShowLegalModal('terms')}
+                          className="text-[#07241b] font-bold underline hover:opacity-80"
                         >
-                          Forgot password?
-                        </button>
-                      </div>
-                    )}
+                          Terms of Service
+                        </button>{' '}
+                        and{' '}
+                        <button
+                          type="button"
+                          onClick={() => setShowLegalModal('privacy')}
+                          className="text-[#07241b] font-bold underline hover:opacity-80"
+                        >
+                          Privacy Policy
+                        </button>.
+                      </label>
+                    </div>
 
                     {errorMessage && (
                       <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-medium">
@@ -1054,33 +1290,37 @@ function LoginFormContent() {
                     <div className="pt-2">
                       <button
                         type="submit"
-                        disabled={isSubmitting || (authTab === 'signup' && !agreedToTerms)}
+                        disabled={isSubmitting || !agreedToTerms}
                         className="w-full h-12 rounded-xl bg-[#07241b] hover:bg-[#0c3529] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest shadow-md hover:shadow-lg active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
                       >
-                        {isSubmitting ? 'Please wait...' : authTab === 'login' ? 'LOGIN' : 'CREATE ACCOUNT'}
+                        {isSubmitting
+                          ? 'Please wait...'
+                          : role === 'agent'
+                          ? 'BECOME FIELD OFFICER'
+                          : role === 'venue'
+                          ? 'REGISTER VENUE LOUNGE'
+                          : 'CREATE ACCOUNT'}
                       </button>
                     </div>
                   </form>
                 ) : (
                   <form onSubmit={handleDjSubmit} className="space-y-3.5">
-                    {authTab === 'signup' && (
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-[#1a2520] block">
-                          DJ Stage Name
-                        </label>
-                        <div className="relative flex items-center">
-                          <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
-                          <input
-                            type="text"
-                            required
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            placeholder="DJ Spinall"
-                            className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
-                          />
-                        </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[#1a2520] block">
+                        DJ Stage Name
+                      </label>
+                      <div className="relative flex items-center">
+                        <User className="absolute left-3.5 w-4 h-4 text-[#8a8475]" />
+                        <input
+                          type="text"
+                          required
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          placeholder="DJ Spinall"
+                          className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
+                        />
                       </div>
-                    )}
+                    </div>
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-[#1a2520] block">
@@ -1116,51 +1356,33 @@ function LoginFormContent() {
                       </div>
                     </div>
 
-                    {authTab === 'signup' && (
-                      <div className="pt-1 flex items-start gap-2.5">
-                        <input
-                          type="checkbox"
-                          id="terms-dj-mobile"
-                          checked={agreedToTerms}
-                          onChange={(e) => setAgreedToTerms(e.target.checked)}
-                          className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
-                        />
-                        <label htmlFor="terms-dj-mobile" className="text-[11px] text-[#4a4539] leading-tight select-none">
-                          I agree to the{' '}
-                          <button
-                            type="button"
-                            onClick={() => setShowLegalModal('terms')}
-                            className="text-[#07241b] font-bold underline hover:opacity-80"
-                          >
-                            DJ Performer Agreement
-                          </button>{' '}
-                          and{' '}
-                          <button
-                            type="button"
-                            onClick={() => setShowLegalModal('privacy')}
-                            className="text-[#07241b] font-bold underline hover:opacity-80"
-                          >
-                            Privacy Policy
-                          </button>.
-                        </label>
-                      </div>
-                    )}
-
-                    {authTab === 'login' && (
-                      <div className="text-right pt-0.5">
+                    <div className="pt-1 flex items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        id="terms-dj-mobile"
+                        checked={agreedToTerms}
+                        onChange={(e) => setAgreedToTerms(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded text-[#07241b] focus:ring-[#07241b] border-gray-300 accent-[#07241b] cursor-pointer"
+                      />
+                      <label htmlFor="terms-dj-mobile" className="text-[11px] text-[#4a4539] leading-tight select-none">
+                        I agree to the{' '}
                         <button
                           type="button"
-                          onClick={() => {
-                            setForgotEmail(emailOrPhone);
-                            setShowForgotModal(true);
-                            setForgotSubmitted(false);
-                          }}
-                          className="text-[11px] font-bold text-[#0d281f] hover:underline cursor-pointer"
+                          onClick={() => setShowLegalModal('terms')}
+                          className="text-[#07241b] font-bold underline hover:opacity-80"
                         >
-                          Forgot password?
-                        </button>
-                      </div>
-                    )}
+                          DJ Performer Agreement
+                        </button>{' '}
+                        and{' '}
+                        <button
+                          type="button"
+                          onClick={() => setShowLegalModal('privacy')}
+                          className="text-[#07241b] font-bold underline hover:opacity-80"
+                        >
+                          Privacy Policy
+                        </button>.
+                      </label>
+                    </div>
 
                     {errorMessage && (
                       <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 p-2.5 rounded-xl font-medium">
@@ -1171,14 +1393,10 @@ function LoginFormContent() {
                     <div className="pt-2">
                       <button
                         type="submit"
-                        disabled={isSubmitting || (authTab === 'signup' && !agreedToTerms)}
+                        disabled={isSubmitting || !agreedToTerms}
                         className="w-full h-12 rounded-xl bg-[#07241b] hover:bg-[#0c3529] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-widest shadow-md hover:shadow-lg active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer"
                       >
-                        {isSubmitting
-                          ? 'Please wait...'
-                          : authTab === 'login'
-                          ? 'SIGN IN AS DJ'
-                          : 'CREATE DJ ACCOUNT'}
+                        {isSubmitting ? 'Please wait...' : 'CREATE DJ ACCOUNT'}
                       </button>
                     </div>
                   </form>

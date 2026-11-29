@@ -10,6 +10,7 @@ export const MainShell: React.FC<{ children: React.ReactNode }> = ({ children })
   const isLogin = pathname === '/login';
   const isAdmin = pathname.startsWith('/admin');
   const isVenue = pathname.startsWith('/venue');
+  const isAgent = pathname.startsWith('/agent');
   const isDJArea = pathname.startsWith('/dj');
   const isLandingPage = pathname === '/';
 
@@ -41,6 +42,15 @@ export const MainShell: React.FC<{ children: React.ReactNode }> = ({ children })
     return (
       <div className="w-full min-h-[100dvh] flex flex-col relative bg-zinc-950 text-white max-w-[430px] mx-auto border-x border-zinc-800 shadow-2xl">
         {children}
+      </div>
+    );
+  }
+
+  if (isAgent) {
+    return (
+      <div className="w-full min-h-[100dvh] flex flex-col relative bg-[var(--dj-bg-root)] text-[var(--dj-text-primary)] transition-colors pb-20">
+        {children}
+        <MobileFooterNav />
       </div>
     );
   }

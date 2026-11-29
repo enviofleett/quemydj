@@ -1,20 +1,30 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { QrCode, Compass, ListMusic, User, Layers, Radio, Wallet, Settings } from 'lucide-react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { QrCode, Compass, ListMusic, User, Layers, Radio, Wallet, Settings, Users, Award, FileText } from 'lucide-react';
 import { useCueApp } from '@/context/CueAppContext';
 
-export const MobileFooterNav: React.FC = () => {
+interface NavTabItem {
+  label: string;
+  href: string;
+  icon: any;
+  badge?: number | null;
+  tabKey?: string;
+}
+
+const MobileFooterNavContent: React.FC = () => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { requests, currentUser } = useCueApp();
 
   const isDJArea = pathname.startsWith('/dj');
   const isWorkstation = pathname.startsWith('/dj');
   const isLogin = pathname === '/login';
+  const isAgent = pathname.startsWith('/agent');
 
-  // Do not show separate mobile footer navigation on the DJ Workstation (it has its own responsive console tabs)
+  // Do not show separate mobile footer navigation on the DJ Workstation
   if (isDJArea || isWorkstation || isLogin) return null;
 
   const activeCount = requests.filter(
@@ -22,10 +32,19 @@ export const MobileFooterNav: React.FC = () => {
   ).length;
 
   const waitingForDjCount = requests.filter((r) => r.status === 'waiting').length;
+  const currentTabParam = searchParams ? searchParams.get('tab') : null;
+
+  // Dedicated navigation tabs for Field Onboarding Officers
+  const agentTabs: NavTabItem[] = [
+    { label: 'Roster', href: '/agent?tab=djs', icon: Users, tabKey: 'djs' },
+    { label: 'Bounties', href: '/agent?tab=earnings', icon: Award, tabKey: 'earnings' },
+    { label: 'Payroll', href: '/agent?tab=payouts', icon: Wallet, tabKey: 'payouts' },
+    { label: 'Profile', href: '/agent?tab=profile', icon: User, tabKey: 'profile' },
+  ];
 
   // Unregistered guests only see Connect (and Log In option)
   // Registered users unlock Wallet, Requests, and Profile
-  const guestTabs = currentUser?.isRegistered
+  const guestTabs: NavTabItem[] = currentUser?.isRegistered
     ? [
         { label: 'Connect', href: '/booth', icon: QrCode },
         { label: 'Wallet', href: '/wallet', icon: Wallet },
@@ -37,27 +56,40 @@ export const MobileFooterNav: React.FC = () => {
         { label: 'Sign In', href: '/login', icon: User },
       ];
 
-  const djTabs = [
+  const djTabs: NavTabItem[] = [
     { label: 'Queue', href: '/dj/queue', icon: Layers, badge: waitingForDjCount > 0 ? waitingForDjCount : null },
     { label: 'Booth', href: '/dj', icon: Radio },
     { label: 'Earnings', href: '/dj/earnings', icon: Wallet },
     { label: 'Settings', href: '/dj/settings', icon: Settings },
   ];
 
-  const currentTabs = isDJArea ? djTabs : guestTabs;
+  const currentTabs = isAgent ? agentTabs : isDJArea ? djTabs : guestTabs;
 
   return (
     <nav
       aria-label="Primary Bottom Navigation"
-      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] h-16 bg-white/90 dark:bg-[#0c0d10]/90 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 flex items-center justify-around z-40 select-none transition-colors"
+      className={`fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] h-16 bg-white/90 dark:bg-[#0c0d10]/90 backdrop-blur-xl border-t border-zinc-200/80 dark:border-zinc-800/80 px-2 flex items-center justify-around z-40 select-none transition-colors ${
+        isAgent ? 'md:hidden' : ''
+      }`}
     >
       {currentTabs.map((tab) => {
-        const isActive =
-          tab.href === '/'
-            ? pathname === '/'
-            : tab.href === '/dj'
-            ? pathname === '/dj'
-            : pathname.startsWith(tab.href);
+        let isActive = false;
+
+        if (isAgent) {
+          if (tab.tabKey === 'djs') {
+            isActive = !currentTabParam || currentTabParam === 'djs';
+          } else {
+            isActive = currentTabParam === tab.tabKey;
+          }
+        } else {
+          isActive =
+            tab.href === '/'
+              ? pathname === '/'
+              : tab.href === '/dj'
+              ? pathname === '/dj'
+              : pathname.startsWith(tab.href);
+        }
+
         const Icon = tab.icon;
 
         return (
@@ -83,5 +115,13 @@ export const MobileFooterNav: React.FC = () => {
         );
       })}
     </nav>
+  );
+};
+
+export const MobileFooterNav: React.FC = () => {
+  return (
+    <Suspense fallback={null}>
+      <MobileFooterNavContent />
+    </Suspense>
   );
 };

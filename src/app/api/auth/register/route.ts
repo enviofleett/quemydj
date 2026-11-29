@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseServiceClient } from '@/services/supabaseClient';
-import { generateDjWelcomeEmail, generateGuestWelcomeEmail } from '@/utils/emailTemplates';
+import {
+  generateDjWelcomeEmail,
+  generateGuestWelcomeEmail,
+  generateAgentWelcomeEmail,
+} from '@/utils/emailTemplates';
 import { sendQueMyDJEmail } from '@/services/emailService';
+import { saveAgent, getAgentReferralPolicy } from '@/services/agentService';
 
 export async function POST(req: Request) {
   try {
@@ -29,8 +34,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const normalizedRole = role === 'dj' ? 'dj' : 'guest';
-    const displayName = name?.trim() || (normalizedRole === 'dj' ? 'Resident DJ' : 'Club Guest');
+    const normalizedRole = role === 'dj' ? 'dj' : role === 'agent' ? 'agent' : 'guest';
+    const displayName =
+      name?.trim() ||
+      (normalizedRole === 'dj' ? 'Resident DJ' : normalizedRole === 'agent' ? 'Onboarding Officer' : 'Club Guest');
 
     // Create user with email pre-confirmed so guests and resident DJs can test seamlessly
     const { data, error } = await serviceClient.auth.admin.createUser({
@@ -103,36 +110,98 @@ export async function POST(req: Request) {
       );
     }
 
-    // Dispatch Welcome Email asynchronously via Resend
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    (async () => {
-      try {
-        if (normalizedRole === 'dj') {
-          const welcomeEmail = generateDjWelcomeEmail({
-            djName: displayName,
-            handle: `@${displayName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'dj'}`,
-            loginUrl: `${appUrl}/login?tab=dj`,
-          });
-          await sendQueMyDJEmail({
-            to: email.trim().toLowerCase(),
-            subject: welcomeEmail.subject,
-            html: welcomeEmail.html,
-          });
-        } else {
-          const welcomeEmail = generateGuestWelcomeEmail({
-            guestName: displayName,
-            exploreUrl: `${appUrl}/discover`,
-          });
-          await sendQueMyDJEmail({
-            to: email.trim().toLowerCase(),
-            subject: welcomeEmail.subject,
-            html: welcomeEmail.html,
-          });
+    // If registering as an Onboarding Agent, automatically provision their agent record
+    if (normalizedRole === 'agent' && data.user) {
+      const codeSuffix = Math.floor(100 + Math.random() * 900);
+      const agentCode = `QMA-${codeSuffix}`;
+      const now = new Date().toISOString();
+
+      saveAgent({
+        id: data.user.id,
+        fullName: displayName,
+        email: email.trim().toLowerCase(),
+        phone: '',
+        agentCode,
+        status: 'active',
+        totalDjsOnboarded: 0,
+        totalDjsActivated: 0,
+        lockedBountyBalance: 0,
+        availablePayoutBalance: 0,
+        lifetimeEarnings: 0,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      if (serviceClient) {
+        try {
+          await serviceClient.from('onboarding_agents').upsert(
+            {
+              id: data.user.id,
+              full_name: displayName,
+              email: email.trim().toLowerCase(),
+              phone: '',
+              agent_code: agentCode,
+              status: 'active',
+              total_djs_onboarded: 0,
+              total_djs_activated: 0,
+              locked_bounty_balance: 0,
+              available_payout_balance: 0,
+              lifetime_earnings: 0,
+              created_at: now,
+              updated_at: now,
+            },
+            { onConflict: 'id' }
+          );
+        } catch (agentErr) {
+          console.warn('[Agent Supabase Sync Warning]', agentErr);
         }
-      } catch (mailErr) {
-        console.warn('[Registration Welcome Email Warning]', mailErr);
       }
-    })().catch(() => {});
+    }
+
+    // Dispatch Welcome Email via Resend
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    try {
+      if (normalizedRole === 'dj') {
+        const welcomeEmail = generateDjWelcomeEmail({
+          djName: displayName,
+          handle: `@${displayName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'dj'}`,
+          loginUrl: `${appUrl}/login?tab=dj`,
+        });
+        await sendQueMyDJEmail({
+          to: email.trim().toLowerCase(),
+          subject: welcomeEmail.subject,
+          html: welcomeEmail.html,
+        });
+      } else if (normalizedRole === 'agent') {
+        const policy = getAgentReferralPolicy();
+        const codeSuffix = data.user?.id ? data.user.id.slice(0, 4).toUpperCase() : '001';
+        const agentCode = `QMA-${codeSuffix}`;
+        const welcomeEmail = generateAgentWelcomeEmail({
+          agentName: displayName,
+          agentCode,
+          loginUrl: `${appUrl}/agent`,
+          bountyAmount: policy.defaultBountyAmount,
+          revSharePercent: policy.defaultRevSharePercent,
+        });
+        await sendQueMyDJEmail({
+          to: email.trim().toLowerCase(),
+          subject: welcomeEmail.subject,
+          html: welcomeEmail.html,
+        });
+      } else {
+        const welcomeEmail = generateGuestWelcomeEmail({
+          guestName: displayName,
+          exploreUrl: `${appUrl}/discover`,
+        });
+        await sendQueMyDJEmail({
+          to: email.trim().toLowerCase(),
+          subject: welcomeEmail.subject,
+          html: welcomeEmail.html,
+        });
+      }
+    } catch (mailErr) {
+      console.warn('[Registration Welcome Email Warning]', mailErr);
+    }
 
     return NextResponse.json({
       success: true,

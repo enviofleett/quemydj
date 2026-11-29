@@ -1,12 +1,40 @@
 import { Resend } from 'resend';
+import fs from 'fs';
+import path from 'path';
+
+// Helper to reliably read environment variables even if next dev hasn't reloaded
+function getEnvVar(key: string): string | undefined {
+  if (process.env[key]) return process.env[key];
+
+  try {
+    const envPath = path.resolve(process.cwd(), '.env.local');
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf-8');
+      for (const line of content.split('\n')) {
+        const trimmed = line.trim();
+        if (trimmed && !trimmed.startsWith('#')) {
+          const idx = trimmed.indexOf('=');
+          if (idx !== -1) {
+            const k = trimmed.slice(0, idx).trim();
+            const v = trimmed.slice(idx + 1).trim().replace(/^["']|["']$/g, '');
+            if (k === key) return v;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(`[getEnvVar] Error reading .env.local for ${key}:`, err);
+  }
+  return undefined;
+}
 
 // Default sender address for production transactional emails
-const DEFAULT_FROM = process.env.RESEND_FROM_EMAIL || 'QueMyDJ <experience@quemydj.com>';
+const DEFAULT_FROM = getEnvVar('RESEND_FROM_EMAIL') || 'QueMyDJ <experience@quemydj.com>';
 
 let resendInstance: Resend | null = null;
 
 export function getResendClient(): Resend | null {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = getEnvVar('RESEND_API_KEY');
   if (!apiKey) {
     return null;
   }

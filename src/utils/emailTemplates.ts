@@ -6,6 +6,164 @@
 // Production hosted CDN logo URL (Gmail, Apple Mail, Outlook, and webmail friendly)
 const HOSTED_BRAND_LOGO_URL = 'https://quemydj.com/brand-logo-transparent.png';
 
+export interface AgentWelcomeEmailParams {
+  agentName: string;
+  agentCode: string;
+  loginUrl: string;
+  bountyAmount?: number;
+  revSharePercent?: number;
+}
+
+/**
+ * Generates an executive welcome email specifically crafted for certified Field Onboarding Officers.
+ * Introduces their unique referral code, onboarding portal, bounty payouts, and recurring commissions.
+ */
+export function generateAgentWelcomeEmail(params: AgentWelcomeEmailParams) {
+  const bounty = params.bountyAmount ?? 3000;
+  const revShare = params.revSharePercent ?? 20;
+
+  const bodyHtml = `
+    <!-- OFFICER CREDENTIAL EMBLEM -->
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background: linear-gradient(135deg, #07241b 0%, #0d382b 100%); border-radius: 14px; padding: 22px; margin-bottom: 22px; border: 1px solid rgba(16, 185, 129, 0.25);">
+      <tr>
+        <td>
+          <div style="font-size: 11px; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 6px;">
+            Official Field Officer Credential
+          </div>
+          <div style="font-size: 20px; font-weight: 800; color: #ffffff; letter-spacing: -0.3px; margin-bottom: 4px;">
+            ${params.agentName}
+          </div>
+          <div style="display: inline-block; background-color: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px 14px; margin-top: 8px;">
+            <span style="font-size: 11px; color: #9ca3af; text-transform: uppercase; letter-spacing: 1px;">Officer Code: </span>
+            <span style="font-size: 14px; font-weight: 800; color: #10b981; font-family: monospace;">${params.agentCode}</span>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- WHAT IS QUE MY DJ? -->
+    <div style="background-color: #fcfcfc; border: 1px solid #e4e4e7; border-radius: 12px; padding: 18px 20px; margin-bottom: 22px;">
+      <div style="font-size: 13px; font-weight: 800; color: #09090b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+        What is QueMyDJ (Q My DJ)?
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #3f3f46; line-height: 1.6;">
+        QueMyDJ is the live music request and crowd tipping platform revolutionizing African nightlife. Club guests scan a QR code at their table or booth to send paid song requests, shoutouts, and direct tips to the resident DJ. Payments are held in secure escrow, protecting the DJ's set flow and guaranteeing seamless digital earnings.
+      </p>
+    </div>
+
+    <!-- YOUR MISSION AS AN AGENT -->
+    <div style="background-color: #fcfcfc; border: 1px solid #e4e4e7; border-radius: 12px; padding: 18px 20px; margin-bottom: 22px;">
+      <div style="font-size: 13px; font-weight: 800; color: #09090b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">
+        Your Role &amp; Mission as an Agent
+      </div>
+      <p style="margin: 0 0 10px 0; font-size: 13px; color: #3f3f46; line-height: 1.6;">
+        As a certified Field Onboarding Officer, you are the bridge connecting top clubs, lounges, bars, and resident DJs with the QueMyDJ platform:
+      </p>
+      <ul style="margin: 0; padding-left: 20px; font-size: 13px; color: #52525b; line-height: 1.6;">
+        <li style="margin-bottom: 6px;"><strong>Recruit &amp; Onboard DJs:</strong> Introduce resident, event, and club DJs to QueMyDJ using your one-tap WhatsApp pitch or referral link.</li>
+        <li style="margin-bottom: 6px;"><strong>Instant Account Provisioning:</strong> Generate their booth account and stage credentials right from your Field Officer Dashboard.</li>
+        <li style="margin-bottom: 6px;"><strong>Support Activation:</strong> Guide DJs to place their booth QR codes and start receiving guest requests.</li>
+      </ul>
+    </div>
+
+    <!-- HOW EARNINGS & COMPENSATION WORK -->
+    <div style="margin-bottom: 22px;">
+      <div style="font-size: 13px; font-weight: 800; color: #09090b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px;">
+        Your Compensation Package &amp; Earnings
+      </div>
+
+      <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="padding: 10px 0; vertical-align: top;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="width: 28px; height: 28px; background-color: #07241b; border: 1px solid #10b981; border-radius: 8px; text-align: center; vertical-align: middle; color: #10b981; font-weight: 800; font-size: 12px; font-family: monospace;">
+                  01
+                </td>
+                <td style="padding-left: 14px; vertical-align: top;">
+                  <div style="font-size: 13px; font-weight: 700; color: #09090b; margin-bottom: 2px;">
+                    ₦${bounty.toLocaleString()} Activation Bounty per DJ
+                  </div>
+                  <div style="font-size: 12px; color: #71717a; line-height: 1.5;">
+                    Every time you register a DJ, a ₦${bounty.toLocaleString()} cash bounty is reserved in escrow for you. As soon as your DJ hits the initial platform activation volume, the full ₦${bounty.toLocaleString()} bounty unlocks directly into your available balance.
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding: 10px 0; vertical-align: top;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="width: 28px; height: 28px; background-color: #07241b; border: 1px solid #10b981; border-radius: 8px; text-align: center; vertical-align: middle; color: #10b981; font-weight: 800; font-size: 12px; font-family: monospace;">
+                  02
+                </td>
+                <td style="padding-left: 14px; vertical-align: top;">
+                  <div style="font-size: 13px; font-weight: 700; color: #09090b; margin-bottom: 2px;">
+                    ${revShare}% Ongoing Recurring Commission
+                  </div>
+                  <div style="font-size: 12px; color: #71717a; line-height: 1.5;">
+                    Your earnings don't stop after the bounty! Every weekend when your onboarded DJs receive song requests and tips at clubs, you earn an ongoing ${revShare}% recurring share of the platform commission.
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding: 10px 0; vertical-align: top;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0">
+              <tr>
+                <td style="width: 28px; height: 28px; background-color: #07241b; border: 1px solid #10b981; border-radius: 8px; text-align: center; vertical-align: middle; color: #10b981; font-weight: 800; font-size: 12px; font-family: monospace;">
+                  03
+                </td>
+                <td style="padding-left: 14px; vertical-align: top;">
+                  <div style="font-size: 13px; font-weight: 700; color: #09090b; margin-bottom: 2px;">
+                    Automated Month-End Bank Settlement
+                  </div>
+                  <div style="font-size: 12px; color: #71717a; line-height: 1.5;">
+                    All accumulated activation bounties and recurring shares are bundled and disbursed directly to your verified Nigerian bank account via Paystack Transfers on the final day of each calendar month.
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- QUICK CALLOUT / ACTION CARD -->
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #042f2e; border: 1px solid #14b8a6; border-radius: 12px; padding: 18px 20px; margin-bottom: 10px;">
+      <tr>
+        <td>
+          <div style="font-size: 13px; font-weight: 800; color: #2dd4bf; margin-bottom: 4px;">
+            Next Step: Set Up Your Payout Bank in Your Profile
+          </div>
+          <div style="font-size: 12px; color: #ccfbf1; line-height: 1.5;">
+            Log in to your Field Officer console, click on the <strong>Profile</strong> tab, and enter your 10-digit NUBAN bank account number so you are verified for month-end direct disbursal.
+          </div>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const html = renderQueMyDJEmailBase({
+    recipientName: params.agentName,
+    headline: 'Welcome to QueMyDJ Field Agent Network',
+    introText: 'Congratulations on joining as an official QueMyDJ Onboarding Officer! Here is everything you need to know about what QueMyDJ does, your role in bringing DJs onto the platform, and how you earn money.',
+    bodyHtml,
+    ctaText: 'Open Field Officer Dashboard',
+    ctaUrl: params.loginUrl,
+    secondaryNote: 'Field Operations Support: Need promotional materials or custom club pitch decks? Reach out anytime via the Field Ops desk inside your portal.',
+  });
+
+  return {
+    subject: `Welcome to QueMyDJ Field Operations, ${params.agentName}! (Code: ${params.agentCode})`,
+    html,
+  };
+}
+
 export interface EmailLayoutOptions {
   recipientName?: string;
   preheader?: string;

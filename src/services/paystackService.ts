@@ -20,6 +20,7 @@ import {
 import { generateGuestReceiptEmail } from '@/utils/emailTemplates';
 import { sendQueMyDJEmail } from './emailService';
 import { getSupabaseServiceClient } from './supabaseClient';
+import { attributeEarningsToAgent } from './agentService';
 
 export type PaystackMode = 'live' | 'test' | 'simulation';
 
@@ -306,6 +307,19 @@ export async function confirmPaystackPayment(
     currency,
     splitBreakdown,
   });
+
+  // STRICT FINANCIAL CONSTRAINT: Agent earnings are funded ONLY from platform's cut (platformAmount)
+  if (dj?.id && splitBreakdown?.platformAmount > 0) {
+    try {
+      attributeEarningsToAgent({
+        djId: dj.id,
+        grossAmount: amountMajor,
+        platformAmount: splitBreakdown.platformAmount,
+      });
+    } catch (agentErr) {
+      console.warn('[Agent Attribution Warning]', agentErr);
+    }
+  }
 
   // Dispatch receipt email asynchronously via Resend
   const guestEmail = input.customerEmail || intent?.email;

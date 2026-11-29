@@ -50,9 +50,36 @@ import {
   KeyRound,
   LogOut,
   Shield,
-  Send
+  Send,
+  UserCheck
 } from 'lucide-react';
 import { AdminUser, AdminInvitation, AdminPermissions, AdminRole } from '@/services/adminAuthService';
+
+interface FieldAgent {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  agentCode: string;
+  bankDetails?: {
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+  };
+  status: 'active' | 'suspended';
+  totalDjsOnboarded: number;
+  totalDjsActivated: number;
+  lockedBountyBalance: number;
+  availablePayoutBalance: number;
+  lifetimeEarnings: number;
+  createdAt?: string;
+}
+
+interface AgentPolicy {
+  defaultBountyAmount: number;
+  defaultQualificationThreshold: number;
+  defaultRevSharePercent: number;
+}
 
 interface AdminMetrics {
   totalGrossRevenue: number;
@@ -137,12 +164,22 @@ export default function EnterpriseAdminDashboard() {
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
 
   // Active module
-  const [activeSection, setActiveSection] = useState<'treasury' | 'disputes' | 'venues' | 'djs' | 'team'>('treasury');
+  const [activeSection, setActiveSection] = useState<'treasury' | 'disputes' | 'venues' | 'djs' | 'agents' | 'team'>('treasury');
   const [adminData, setAdminData] = useState<AdminData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [feedbackNotice, setFeedbackNotice] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+
+  // Field Agents Management State
+  const [fieldAgents, setFieldAgents] = useState<FieldAgent[]>([]);
+  const [agentPolicy, setAgentPolicy] = useState<AgentPolicy>({
+    defaultBountyAmount: 3000,
+    defaultQualificationThreshold: 6000,
+    defaultRevSharePercent: 20,
+  });
+  const [isSavingAgentPolicy, setIsSavingAgentPolicy] = useState(false);
+  const [agentActionLoadingId, setAgentActionLoadingId] = useState<string | null>(null);
 
   // Team & Invitation State
   const [teamAdmins, setTeamAdmins] = useState<AdminUser[]>([]);
@@ -218,6 +255,19 @@ export default function EnterpriseAdminDashboard() {
     } catch {}
   }, []);
 
+  const loadAgentsData = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/agents');
+      if (res.ok) {
+        const json = await res.json();
+        setFieldAgents(json.agents || []);
+        if (json.policy) {
+          setAgentPolicy(json.policy);
+        }
+      }
+    } catch {}
+  }, []);
+
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -236,13 +286,14 @@ export default function EnterpriseAdminDashboard() {
         setFeedbackNotice({ type: 'error', msg: 'Unable to sync live records.' });
       }
       loadTeamData();
+      loadAgentsData();
     } catch {
       setFeedbackNotice({ type: 'error', msg: 'Network failure contacting backend.' });
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [loadTeamData]);
+  }, [loadTeamData, loadAgentsData]);
 
   useEffect(() => {
     if (currentAdmin) {
@@ -551,6 +602,82 @@ export default function EnterpriseAdminDashboard() {
     }
   };
 
+  const handleSaveAgentPolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingAgentPolicy(true);
+    try {
+      const res = await fetch('/api/admin/agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_policy',
+          policyUpdates: agentPolicy,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setFeedbackNotice({ type: 'success', msg: 'Agent referral policy successfully updated.' });
+        loadAgentsData();
+      } else {
+        setFeedbackNotice({ type: 'error', msg: data.error || 'Failed to update policy' });
+      }
+    } catch {
+      setFeedbackNotice({ type: 'error', msg: 'Network error saving agent policy' });
+    } finally {
+      setIsSavingAgentPolicy(false);
+    }
+  };
+
+  const handleDisburseAgentPayout = async (agentId: string) => {
+    setAgentActionLoadingId(agentId);
+    try {
+      const res = await fetch('/api/admin/agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'disburse_payout',
+          agentId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setFeedbackNotice({ type: 'success', msg: data.message || 'Payout successfully marked as disbursed.' });
+        loadAgentsData();
+      } else {
+        setFeedbackNotice({ type: 'error', msg: data.error || 'Failed to disburse payout' });
+      }
+    } catch {
+      setFeedbackNotice({ type: 'error', msg: 'Network error processing payout' });
+    } finally {
+      setAgentActionLoadingId(null);
+    }
+  };
+
+  const handleToggleAgentStatus = async (agentId: string) => {
+    setAgentActionLoadingId(agentId);
+    try {
+      const res = await fetch('/api/admin/agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggle_status',
+          agentId,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setFeedbackNotice({ type: 'success', msg: data.message || 'Agent status updated.' });
+        loadAgentsData();
+      } else {
+        setFeedbackNotice({ type: 'error', msg: data.error || 'Failed to update status' });
+      }
+    } catch {
+      setFeedbackNotice({ type: 'error', msg: 'Network error updating agent status' });
+    } finally {
+      setAgentActionLoadingId(null);
+    }
+  };
+
   // Filtered transactions
   const filteredTxs = useMemo(() => {
     if (!adminData?.recentTransactions) return [];
@@ -734,6 +861,7 @@ export default function EnterpriseAdminDashboard() {
                 { id: 'disputes', label: 'Umpire Chamber', icon: ShieldAlert, badge: m.openDisputesCount > 0 ? `${m.openDisputesCount}` : null, visible: currentAdmin?.permissions.disputes ?? true },
                 { id: 'venues', label: 'Venues & Splits', icon: Building2, visible: currentAdmin?.permissions.venues ?? true },
                 { id: 'djs', label: 'DJ Roster & Booths', icon: Headphones, visible: currentAdmin?.permissions.djs ?? true },
+                { id: 'agents', label: 'Field Agents', icon: UserCheck, visible: currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin' || currentAdmin?.role === 'finance_admin' || currentAdmin?.role === 'ops_admin') },
                 { id: 'team', label: 'Admin Team', icon: Users, badge: teamInvitations.length > 0 ? `${teamInvitations.length}` : null, visible: currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin') },
               ].filter(t => t.visible).map((tab) => {
                 const Icon = tab.icon;
@@ -815,6 +943,7 @@ export default function EnterpriseAdminDashboard() {
               { id: 'disputes', label: 'Umpire', icon: ShieldAlert, badge: m.openDisputesCount > 0 ? `${m.openDisputesCount}` : null, visible: currentAdmin?.permissions.disputes ?? true },
               { id: 'venues', label: 'Venues', icon: Building2, visible: currentAdmin?.permissions.venues ?? true },
               { id: 'djs', label: 'DJs', icon: Headphones, visible: currentAdmin?.permissions.djs ?? true },
+              { id: 'agents', label: 'Agents', icon: UserCheck, visible: currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin' || currentAdmin?.role === 'finance_admin' || currentAdmin?.role === 'ops_admin') },
               { id: 'team', label: 'Team', icon: Users, badge: teamInvitations.length > 0 ? `${teamInvitations.length}` : null, visible: currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin') },
             ].filter(t => t.visible).map((tab) => {
               const Icon = tab.icon;
@@ -1638,6 +1767,277 @@ export default function EnterpriseAdminDashboard() {
                       </div>
                     </div>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {/* TAB: FIELD AGENTS MANAGEMENT & REFERRAL POLICY */}
+            {activeSection === 'agents' && (
+              <div className="space-y-6">
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-zinc-200 pb-4">
+                  <div>
+                    <h2 className="text-base font-bold text-zinc-950 tracking-tight flex items-center gap-2">
+                      <UserCheck className="w-4 h-4 text-emerald-600" />
+                      <span>Field Agents, DJ Onboarding &amp; Bounties</span>
+                    </h2>
+                    <p className="text-xs text-zinc-500">
+                      Manage registered onboarding agents, oversee DJ activation milestones, adjust referral policy, and disburse month-end payrolls.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
+                      {fieldAgents.length} Registered Agent{fieldAgents.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Top Metrics Cards */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+                    <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide">Total DJs Onboarded</div>
+                    <div className="text-xl font-bold text-zinc-950 mt-1">
+                      {fieldAgents.reduce((sum, a) => sum + (a.totalDjsOnboarded || 0), 0)}
+                    </div>
+                    <div className="text-[11px] text-zinc-400 mt-0.5">Across all field reps</div>
+                  </div>
+
+                  <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+                    <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide">DJs Activated (Earned)</div>
+                    <div className="text-xl font-bold text-emerald-600 mt-1">
+                      {fieldAgents.reduce((sum, a) => sum + (a.totalDjsActivated || 0), 0)}
+                    </div>
+                    <div className="text-[11px] text-emerald-700 mt-0.5">Met milestone threshold</div>
+                  </div>
+
+                  <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+                    <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide">Locked Escrow Bounty</div>
+                    <div className="text-xl font-bold text-amber-600 font-mono mt-1">
+                      ₦{fieldAgents.reduce((sum, a) => sum + (a.lockedBountyBalance || 0), 0).toLocaleString()}
+                    </div>
+                    <div className="text-[11px] text-amber-700 mt-0.5">Self-funding reserve</div>
+                  </div>
+
+                  <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs">
+                    <div className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wide">Pending Payout Balance</div>
+                    <div className="text-xl font-bold text-zinc-950 font-mono mt-1">
+                      ₦{fieldAgents.reduce((sum, a) => sum + (a.availablePayoutBalance || 0), 0).toLocaleString()}
+                    </div>
+                    <div className="text-[11px] text-zinc-400 mt-0.5">Unlocked &amp; ready to disburse</div>
+                  </div>
+                </div>
+
+                {/* Referral Policy Configuration Card */}
+                <div className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <Sliders className="w-4 h-4 text-emerald-600" />
+                      <h3 className="text-xs font-bold text-zinc-950 uppercase tracking-wider">
+                        Platform Referral &amp; Bounty Policy Engine
+                      </h3>
+                    </div>
+                    <span className="text-[11px] text-zinc-400">Controls rules for all agent onboarding</span>
+                  </div>
+
+                  <form onSubmit={handleSaveAgentPolicy} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-zinc-600 block">
+                        Onboarding Bounty (₦)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="500"
+                        value={agentPolicy.defaultBountyAmount}
+                        onChange={(e) =>
+                          setAgentPolicy({ ...agentPolicy, defaultBountyAmount: Number(e.target.value) })
+                        }
+                        className="w-full text-xs font-mono p-2.5 rounded-lg border border-zinc-200 bg-zinc-50 focus:bg-white focus:border-emerald-600 focus:outline-hidden"
+                      />
+                      <p className="text-[10px] text-zinc-400">Locked upon DJ creation</p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-zinc-600 block">
+                        Platform Profit Threshold (₦)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1000"
+                        value={agentPolicy.defaultQualificationThreshold}
+                        onChange={(e) =>
+                          setAgentPolicy({
+                            ...agentPolicy,
+                            defaultQualificationThreshold: Number(e.target.value),
+                          })
+                        }
+                        className="w-full text-xs font-mono p-2.5 rounded-lg border border-zinc-200 bg-zinc-50 focus:bg-white focus:border-emerald-600 focus:outline-hidden"
+                      />
+                      <p className="text-[10px] text-zinc-400">Platform must earn this to unlock bounty</p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-semibold text-zinc-600 block">
+                        Recurring Rev-Share (%)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={agentPolicy.defaultRevSharePercent}
+                        onChange={(e) =>
+                          setAgentPolicy({
+                            ...agentPolicy,
+                            defaultRevSharePercent: Number(e.target.value),
+                          })
+                        }
+                        className="w-full text-xs font-mono p-2.5 rounded-lg border border-zinc-200 bg-zinc-50 focus:bg-white focus:border-emerald-600 focus:outline-hidden"
+                      />
+                      <p className="text-[10px] text-zinc-400">Agent cut of platform commission</p>
+                    </div>
+
+                    <div className="sm:col-span-3 flex justify-end pt-2">
+                      <button
+                        type="submit"
+                        disabled={isSavingAgentPolicy}
+                        className="h-8 px-4 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+                      >
+                        {isSavingAgentPolicy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Check className="w-3.5 h-3.5" />
+                        )}
+                        <span>Save Policy Changes</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* Agents Directory Table */}
+                <div className="rounded-2xl border border-zinc-200 bg-white shadow-xs overflow-hidden">
+                  <div className="p-4 border-b border-zinc-100 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-bold text-zinc-950 uppercase tracking-wider">
+                        Field Agents Roster &amp; Settlement
+                      </h3>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">
+                        Inspect banking details and disburse month-end payroll transfers.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => loadAgentsData()}
+                      className="p-1.5 rounded-lg border border-zinc-200 text-zinc-600 hover:bg-zinc-50 text-xs flex items-center gap-1"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Refresh</span>
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-zinc-100 bg-zinc-50/50 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+                          <th className="py-3 px-4">Agent Details</th>
+                          <th className="py-3 px-4">DJs (Onboard / Active)</th>
+                          <th className="py-3 px-4">Locked Bounty</th>
+                          <th className="py-3 px-4">Available Payout</th>
+                          <th className="py-3 px-4">Bank Account</th>
+                          <th className="py-3 px-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100 font-medium">
+                        {fieldAgents.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-8 text-center text-zinc-400 text-xs">
+                              No field agents registered yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          fieldAgents.map((agent) => (
+                            <tr key={agent.id} className="hover:bg-zinc-50/50 transition-colors">
+                              <td className="py-3.5 px-4">
+                                <div className="font-bold text-zinc-900">{agent.fullName}</div>
+                                <div className="text-[11px] font-mono text-emerald-600">{agent.agentCode}</div>
+                                <div className="text-[10px] text-zinc-400">{agent.phone || agent.email || 'No contact'}</div>
+                              </td>
+
+                              <td className="py-3.5 px-4">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-bold text-zinc-900">{agent.totalDjsOnboarded}</span>
+                                  <span className="text-zinc-400 text-[11px]">total</span>
+                                  <span className="text-zinc-300">•</span>
+                                  <span className="font-bold text-emerald-600">{agent.totalDjsActivated}</span>
+                                  <span className="text-emerald-700 text-[10px]">active</span>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 font-mono text-amber-600 font-bold">
+                                ₦{agent.lockedBountyBalance.toLocaleString()}
+                              </td>
+
+                              <td className="py-3.5 px-4 font-mono font-bold text-zinc-950">
+                                ₦{agent.availablePayoutBalance.toLocaleString()}
+                              </td>
+
+                              <td className="py-3.5 px-4">
+                                {agent.bankDetails?.accountNumber ? (
+                                  <div>
+                                    <div className="font-bold text-zinc-900 text-[11px]">
+                                      {agent.bankDetails.bankName}
+                                    </div>
+                                    <div className="font-mono text-zinc-600 text-[11px]">
+                                      {agent.bankDetails.accountNumber}
+                                    </div>
+                                    <div className="text-[10px] text-zinc-400">
+                                      {agent.bankDetails.accountName}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 font-semibold">
+                                    <Clock className="w-3 h-3" />
+                                    <span>Pending Details</span>
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 text-right">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={agent.availablePayoutBalance <= 0 || agentActionLoadingId === agent.id}
+                                    onClick={() => handleDisburseAgentPayout(agent.id)}
+                                    className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
+                                    title="Disburse available balance"
+                                  >
+                                    {agentActionLoadingId === agent.id ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <DollarSign className="w-3 h-3" />
+                                    )}
+                                    <span>Disburse</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleAgentStatus(agent.id)}
+                                    className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                                      agent.status === 'active'
+                                        ? 'border-zinc-200 text-zinc-600 hover:bg-zinc-100'
+                                        : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                                    }`}
+                                  >
+                                    {agent.status === 'active' ? 'Active' : 'Suspended'}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             )}

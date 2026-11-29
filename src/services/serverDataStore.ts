@@ -129,6 +129,17 @@ export async function getDjById(djId: string): Promise<DJ | null> {
   return all.find((d) => d.id === djId) || null;
 }
 
+export function saveDj(dj: DJ): DJ {
+  const local = getLocalStore();
+  const existingIdx = local.djs.findIndex((d) => d.id === dj.id || d.handle === dj.handle);
+  if (existingIdx >= 0) {
+    local.djs[existingIdx] = dj;
+  } else {
+    local.djs.push(dj);
+  }
+  return dj;
+}
+
 export async function findSessionMatch(sessionIdOrCode: string): Promise<DJ | null> {
   const all = await listDjs();
   const target = sessionIdOrCode.trim();

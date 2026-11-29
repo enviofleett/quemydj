@@ -193,3 +193,55 @@ export interface WalletTransaction {
 
 export * from './admin';
 
+
+export interface OnboardingAgent {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  agentCode: string;
+  bankDetails?: {
+    bankName?: string;
+    accountNumber?: string;
+    accountName?: string;
+    bankCode?: string;
+    recipientCode?: string;
+  };
+  status: 'pending' | 'active' | 'suspended';
+  totalDjsOnboarded: number;
+  totalDjsActivated: number;
+  lockedBountyBalance: number;
+  availablePayoutBalance: number;
+  lifetimeEarnings: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentDjReferral {
+  id: string;
+  agentId: string;
+  djId: string;
+  bountyAmount: number;
+  platformEarningsThreshold: number;
+  platformEarningsAccumulated: number;
+  djGrossEarningsAccumulated: number;
+  bountyStatus: 'locked' | 'unlocked' | 'paid';
+  unlockedAt?: string;
+  agentRevSharePercentOfPlatform: number;
+  revShareActiveUntil?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentPayoutBatch {
+  id: string;
+  agentId: string;
+  periodLabel: string;
+  bountyAmount: number;
+  revShareAmount: number;
+  totalPayout: number;
+  paystackTransferReference?: string;
+  status: 'pending' | 'processing' | 'paid' | 'failed';
+  disbursedAt?: string;
+  createdAt: string;
+}
