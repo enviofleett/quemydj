@@ -1738,7 +1738,7 @@ export default function EnterpriseAdminDashboard() {
                       <div className="flex items-start justify-between">
                         <div>
                           <h3 className="font-bold text-zinc-950 text-sm">{dj.name}</h3>
-                          <p className="text-xs text-zinc-500">@{dj.handle}</p>
+                          <p className="text-xs text-zinc-500">@{dj.handle?.replace(/^@+/, '')}</p>
                         </div>
                         <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
                           dj.isAcceptingRequests
