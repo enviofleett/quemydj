@@ -13,6 +13,9 @@ function AcceptAdminInviteContent() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [inviteeEmail, setInviteeEmail] = useState<string | null>(null);
+  const [assignedRole, setAssignedRole] = useState<string | null>(null);
+  const [isVerifyingToken, setIsVerifyingToken] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -20,7 +23,26 @@ function AcceptAdminInviteContent() {
   useEffect(() => {
     if (!token) {
       setError('Invalid invitation link. No authorization token was provided.');
+      return;
     }
+
+    setIsVerifyingToken(true);
+    fetch(`/api/admin/team/accept?token=${encodeURIComponent(token)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.invitation) {
+          setInviteeEmail(data.invitation.email);
+          setAssignedRole(data.invitation.role);
+        } else {
+          setError(data.error || 'Invitation is invalid or has expired.');
+        }
+      })
+      .catch(() => {
+        // Fallback: allow manual entry
+      })
+      .finally(() => {
+        setIsVerifyingToken(false);
+      });
   }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -75,6 +97,13 @@ function AcceptAdminInviteContent() {
           <p className="text-xs text-zinc-500">
             Set your display name and password to finalize your role on the platform.
           </p>
+          {inviteeEmail && (
+            <div className="pt-2">
+              <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200">
+                {inviteeEmail} ({assignedRole ? assignedRole.replace('_', ' ') : 'officer'})
+              </span>
+            </div>
+          )}
         </div>
 
         {error && (

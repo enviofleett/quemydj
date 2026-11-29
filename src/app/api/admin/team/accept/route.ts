@@ -1,5 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { acceptAdminInvitation } from '@/services/adminAuthService';
+import { acceptAdminInvitation, listAdminInvitations } from '@/services/adminAuthService';
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const token = searchParams.get('token');
+
+    if (!token) {
+      return NextResponse.json({ error: 'Token is required' }, { status: 400 });
+    }
+
+    const invitations = await listAdminInvitations();
+    const invitation = invitations.find(
+      (inv) => inv.token === token && inv.status === 'pending'
+    );
+
+    if (!invitation) {
+      return NextResponse.json(
+        { error: 'Invitation not found, already accepted, or expired' },
+        { status: 404 }
+      );
+    }
+
+    // Check expiration
+    if (new Date(invitation.expiresAt) < new Date()) {
+      return NextResponse.json({ error: 'Invitation token has expired' }, { status: 410 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      invitation: {
+        email: invitation.email,
+        role: invitation.role,
+        permissions: invitation.permissions,
+        invitedByName: invitation.invitedByName,
+        expiresAt: invitation.expiresAt,
+      },
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Error verifying invitation token';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
