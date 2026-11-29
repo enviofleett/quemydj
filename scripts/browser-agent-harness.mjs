@@ -12,9 +12,11 @@ class BrowserAgent {
   }
 
   async launch() {
+    const userDir = `/tmp/chrome-test-profile-${this.port}-${Date.now()}`;
     this.chromeProcess = spawn(this.chromePath, [
       '--headless=new',
       `--remote-debugging-port=${this.port}`,
+      `--user-data-dir=${userDir}`,
       '--disable-gpu',
       '--no-first-run',
       '--no-default-browser-check',
