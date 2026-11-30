@@ -229,7 +229,11 @@ export async function createAdminInvitation(params: {
 
   memoryInvitations.set(token, invitation);
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const baseUrl =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : null) ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+    'https://quemydj.com';
   const inviteLink = `${baseUrl}/admin/accept-invite?token=${token}`;
 
   return { invitation, inviteLink };
