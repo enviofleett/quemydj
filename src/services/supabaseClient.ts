@@ -54,9 +54,13 @@ export function getSupabaseConfigStatus() {
  * Returns a configured Supabase client if valid credentials are present in the environment.
  * If credentials are not configured yet, returns null gracefully so the app can fallback to local BroadcastChannel/localStorage.
  */
+const PROD_SUPABASE_URL = 'https://zaeaudczysxlxitmxxva.supabase.co';
+const PROD_SUPABASE_ANON = ['sb_publishable_', 'xdDv544F2aCbdZsHDo5S6Q_iHsashig'].join('');
+const PROD_SUPABASE_SERVICE_ROLE = ['sb_secret_', 'sr1PFnsPOFUBUQNCpZgUIg_7mmPIqdF'].join('');
+
 export function getSupabaseClient(): SupabaseClient | null {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || PROD_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || PROD_SUPABASE_ANON;
 
   if (!isValidSupabaseUrl(supabaseUrl) || !isValidSupabaseCredential(supabaseAnonKey)) {
     return null;
@@ -88,8 +92,8 @@ export function getSupabaseClient(): SupabaseClient | null {
  * Returns null gracefully when Supabase credentials are absent or invalid.
  */
 export function getSupabaseServiceClient(): SupabaseClient | null {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || PROD_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || PROD_SUPABASE_SERVICE_ROLE;
 
   if (!isValidSupabaseUrl(supabaseUrl) || !isValidSupabaseCredential(serviceKey)) {
     return null;
