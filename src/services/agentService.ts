@@ -76,7 +76,6 @@ export function getAgentById(agentId: string): OnboardingAgent | null {
 }
 
 export function listAllAgents(): OnboardingAgent[] {
-  getOrCreateDefaultAgent();
   return Array.from(inMemoryAgents.values());
 }
 

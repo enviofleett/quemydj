@@ -1564,8 +1564,13 @@ export default function EnterpriseAdminDashboard() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {adminData?.venues.map((venue) => {
+                {!adminData?.venues.length ? (
+                  <div className="p-12 text-center rounded-2xl bg-white border border-zinc-200/90 text-xs text-zinc-500 shadow-2xs">
+                    No partner venues registered yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {adminData.venues.map((venue) => {
                     const isEditing = editingVenueId === venue.id;
                     const split = venue.commissionSplit;
 
@@ -1710,7 +1715,8 @@ export default function EnterpriseAdminDashboard() {
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1729,8 +1735,13 @@ export default function EnterpriseAdminDashboard() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {adminData?.djs.map((dj) => (
+                {!adminData?.djs.length ? (
+                  <div className="p-12 text-center rounded-2xl bg-white border border-zinc-200/90 text-xs text-zinc-500 shadow-2xs">
+                    No DJs registered yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {adminData.djs.map((dj) => (
                     <div
                       key={dj.id}
                       className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 shadow-xs"
@@ -1767,7 +1778,8 @@ export default function EnterpriseAdminDashboard() {
                       </div>
                     </div>
                   ))}
-                </div>
+                  </div>
+                )}
               </div>
             )}
 

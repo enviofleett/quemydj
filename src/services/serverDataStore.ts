@@ -1,5 +1,3 @@
-import { MOCK_DJS, INITIAL_REQUESTS } from '@/data/mockData';
-import { INITIAL_VENUES, INITIAL_DISPUTES } from '@/data/mockAdminData';
 import {
   ClubVenue,
   DisputeRecord,
@@ -57,10 +55,10 @@ function buildReferenceOrFilter(idOrRef: string): string {
 
 function cloneInitialState(): ServerStoreState {
   return {
-    djs: structuredClone(MOCK_DJS),
-    venues: structuredClone(INITIAL_VENUES),
-    disputes: structuredClone(INITIAL_DISPUTES),
-    requests: structuredClone(INITIAL_REQUESTS),
+    djs: [],
+    venues: [],
+    disputes: [],
+    requests: [],
     walletTransactions: [],
     paymentIntents: {},
     processedReferences: {},
@@ -92,7 +90,7 @@ export async function listDjs(): Promise<DJ[]> {
   if (supabase) {
     try {
       const { data, error } = await supabase.from('djs').select('*').order('name');
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data.map((row) => ({
           id: row.id,
           name: row.name,
@@ -396,7 +394,7 @@ export async function listVenues(): Promise<ClubVenue[]> {
   if (supabase) {
     try {
       const { data: venueRows, error } = await supabase.from('venues').select('*').order('name');
-      if (!error && venueRows && venueRows.length > 0) {
+      if (!error && venueRows) {
         const { data: splitRows } = await supabase.from('venue_commission_splits').select('*');
         const splitMap = new Map<string, VenueCommissionSplit>();
         (splitRows || []).forEach((s) => {
@@ -604,7 +602,7 @@ export async function listDisputes(statusFilter?: string): Promise<DisputeRecord
       let query = supabase.from('disputes').select('*').order('created_at', { ascending: false });
       if (statusFilter) query = query.eq('status', statusFilter);
       const { data, error } = await query;
-      if (!error && data && data.length > 0) {
+      if (!error && data) {
         return data.map((d) => ({
           id: d.id,
           requestId: d.request_id,
