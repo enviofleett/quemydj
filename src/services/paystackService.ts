@@ -324,7 +324,7 @@ export async function confirmPaystackPayment(
   // Dispatch receipt email asynchronously via Resend
   const guestEmail = input.customerEmail || intent?.email;
   if (guestEmail && guestEmail.includes('@') && savedRequest && meta.type !== 'wallet_topup') {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.quemydj.com';
     
     // Asynchronously create / generate user password creation link and dispatch receipt
     (async () => {

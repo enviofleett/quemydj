@@ -695,7 +695,7 @@ export function generateDisputeResolutionEmail(params: {
       : `QueMyDJ Umpire has concluded the dispute review and verified fulfillment. Funds have been released to the DJ earnings balance.`,
     bodyHtml,
     ctaText: tpl.ctaText,
-    ctaUrl: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+    ctaUrl: process.env.NEXT_PUBLIC_APP_URL || 'https://www.quemydj.com',
     secondaryNote: tpl.secondaryNote,
   });
 

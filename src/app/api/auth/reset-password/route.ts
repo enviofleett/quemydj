@@ -4,17 +4,31 @@ import { generatePasswordResetEmail } from '@/utils/emailTemplates';
 import { sendQueMyDJEmail } from '@/services/emailService';
 import { createPasswordResetToken, verifyPasswordResetToken } from '@/utils/passwordResetToken';
 
+function isLocalhostUrl(url: string): boolean {
+  return /:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(url);
+}
+
 function resolveAppBaseUrl(req: NextRequest): string {
+  const envAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envAppUrl && /^https?:\/\//i.test(envAppUrl) && !isLocalhostUrl(envAppUrl)) {
+    return envAppUrl.replace(/\/+$/, '');
+  }
+
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
+  }
+
+  const forwardedHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const forwardedProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https';
+  if (forwardedHost && !/^(localhost|127\.0\.0\.1)(:|$)/i.test(forwardedHost)) {
+    return `${forwardedProto}://${forwardedHost}`.replace(/\/+$/, '');
+  }
+
   const origin = req.nextUrl?.origin;
-  if (origin && (origin.startsWith('http://') || origin.startsWith('https://'))) {
+  if (origin && /^https?:\/\//i.test(origin) && !isLocalhostUrl(origin)) {
     return origin.replace(/\/+$/, '');
   }
-  if (process.env.NEXT_PUBLIC_APP_URL) {
-    return process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '');
-  }
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
-  }
+
   return 'https://www.quemydj.com';
 }
 

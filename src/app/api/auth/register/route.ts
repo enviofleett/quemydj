@@ -159,7 +159,7 @@ export async function POST(req: Request) {
     }
 
     // Dispatch Welcome Email via Resend
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.quemydj.com';
     try {
       if (normalizedRole === 'dj') {
         const welcomeEmail = generateDjWelcomeEmail({
