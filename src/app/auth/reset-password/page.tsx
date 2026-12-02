@@ -82,13 +82,14 @@ function ResetPasswordForm() {
       }
 
       // 2. Also ensure backend service client updates password in all records
+      const userType = searchParams?.get('userType') === 'admin' ? 'admin' : 'user';
       const res = await fetch('/api/auth/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email || undefined,
           newPassword,
-          userType: 'user',
+          userType,
         }),
       });
 

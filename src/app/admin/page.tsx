@@ -51,7 +51,9 @@ import {
   LogOut,
   Shield,
   Send,
-  UserCheck
+  UserCheck,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { AdminUser, AdminInvitation, AdminPermissions, AdminRole } from '@/services/adminAuthService';
 
@@ -160,8 +162,13 @@ export default function EnterpriseAdminDashboard() {
   const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(null);
   const [emailInput, setEmailInput] = useState<string>('admin@quemydj.com');
   const [passwordInput, setPasswordInput] = useState<string>('');
+  const [showLoginPassword, setShowLoginPassword] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
+  const [isResetMode, setIsResetMode] = useState<boolean>(false);
+  const [resetEmailInput, setResetEmailInput] = useState<string>('');
+  const [isSendingReset, setIsSendingReset] = useState<boolean>(false);
+  const [resetMessage, setResetMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Active module
   const [activeSection, setActiveSection] = useState<'treasury' | 'disputes' | 'venues' | 'djs' | 'agents' | 'team'>('treasury');
@@ -330,6 +337,50 @@ export default function EnterpriseAdminDashboard() {
       setAuthError('Network error attempting sign in.');
     } finally {
       setIsAuthenticating(false);
+    }
+  };
+
+  const handlePasswordResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetEmail = resetEmailInput.trim();
+    if (!targetEmail) {
+      setResetMessage({ type: 'error', text: 'Please enter your administrator email address.' });
+      return;
+    }
+
+    setResetMessage(null);
+    setIsSendingReset(true);
+
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: targetEmail,
+          userType: 'admin',
+          redirect: '/admin',
+        }),
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setResetMessage({
+          type: 'success',
+          text: `Password reset link sent to ${targetEmail}. Check your inbox to set a new password.`,
+        });
+      } else {
+        setResetMessage({
+          type: 'error',
+          text: data?.error || 'Could not send password reset email. Please try again.',
+        });
+      }
+    } catch {
+      setResetMessage({
+        type: 'error',
+        text: 'Network error sending password reset link.',
+      });
+    } finally {
+      setIsSendingReset(false);
     }
   };
 
@@ -715,78 +766,180 @@ export default function EnterpriseAdminDashboard() {
                 <p className="text-[10px] text-zinc-500 font-medium">Powered by Zenbeatz &bull; Executive Ops</p>
               </div>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-              RBAC PROTECTED
-            </span>
           </div>
 
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-zinc-600 tracking-wide uppercase">
-                Admin Work Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
-                <input
-                  type="email"
-                  required
-                  autoFocus
-                  value={emailInput}
-                  onChange={(e) => {
-                    setEmailInput(e.target.value);
-                    setAuthError(null);
-                  }}
-                  placeholder="admin@quemydj.com"
-                  className="w-full text-xs py-2.5 pl-9 pr-3 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-950 placeholder:text-zinc-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all font-medium"
-                />
+          {isResetMode ? (
+            <form onSubmit={handlePasswordResetSubmit} className="space-y-4">
+              <div className="space-y-1">
+                <h2 className="text-xs font-bold text-zinc-900">Reset Admin Password</h2>
+                <p className="text-[11px] text-zinc-500 leading-relaxed">
+                  Enter your administrator work email and we&apos;ll send you a secure link to reset your password.
+                </p>
               </div>
-            </div>
 
-            <div className="space-y-1.5">
-              <label className="text-[11px] font-semibold text-zinc-600 tracking-wide uppercase">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
-                <input
-                  type="password"
-                  required
-                  value={passwordInput}
-                  onChange={(e) => {
-                    setPasswordInput(e.target.value);
-                    setAuthError(null);
-                  }}
-                  placeholder="••••••••••••"
-                  className="w-full text-xs py-2.5 pl-9 pr-3 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-950 placeholder:text-zinc-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all font-medium"
-                />
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold text-zinc-600 tracking-wide uppercase">
+                  Admin Work Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    value={resetEmailInput}
+                    onChange={(e) => {
+                      setResetEmailInput(e.target.value);
+                      setResetMessage(null);
+                    }}
+                    placeholder="admin@quemydj.com"
+                    className="w-full text-xs py-2.5 pl-9 pr-3 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-950 placeholder:text-zinc-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all font-medium"
+                  />
+                </div>
               </div>
-            </div>
 
-            {authError && (
-              <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={isAuthenticating}
-              className="w-full py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm disabled:opacity-50"
-            >
-              {isAuthenticating ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Signing In...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign In with Password</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </>
+              {resetMessage && (
+                <div
+                  className={`p-2.5 rounded-lg border text-xs flex items-start gap-2 ${
+                    resetMessage.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                  }`}
+                >
+                  {resetMessage.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+                  )}
+                  <span>{resetMessage.text}</span>
+                </div>
               )}
-            </button>
-          </form>
+
+              <button
+                type="submit"
+                disabled={isSendingReset}
+                className="w-full py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm disabled:opacity-50"
+              >
+                {isSendingReset ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Sending Reset Link...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Send Password Reset Link</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsResetMode(false);
+                  setResetMessage(null);
+                  setAuthError(null);
+                }}
+                className="w-full text-center text-[11px] font-semibold text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer pt-1"
+              >
+                &larr; Back to Sign In
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-semibold text-zinc-600 tracking-wide uppercase">
+                  Admin Work Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
+                  <input
+                    type="email"
+                    required
+                    autoFocus
+                    value={emailInput}
+                    onChange={(e) => {
+                      setEmailInput(e.target.value);
+                      setAuthError(null);
+                    }}
+                    placeholder="admin@quemydj.com"
+                    className="w-full text-xs py-2.5 pl-9 pr-3 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-950 placeholder:text-zinc-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-zinc-600 tracking-wide uppercase">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetEmailInput(emailInput);
+                      setResetMessage(null);
+                      setAuthError(null);
+                      setIsResetMode(true);
+                    }}
+                    className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    required
+                    value={passwordInput}
+                    onChange={(e) => {
+                      setPasswordInput(e.target.value);
+                      setAuthError(null);
+                    }}
+                    placeholder="••••••••••••"
+                    className="w-full text-xs py-2.5 pl-9 pr-10 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-950 placeholder:text-zinc-400 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword((prev) => !prev)}
+                    aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-2.5 p-0.5 text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+                  >
+                    {showLoginPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {authError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isAuthenticating}
+                className="w-full py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm disabled:opacity-50"
+              >
+                {isAuthenticating ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Signing In...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign In with Password</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
 
           <div className="pt-2 text-center border-t border-zinc-100 flex flex-col gap-2">
             <p className="text-[11px] text-zinc-400">
