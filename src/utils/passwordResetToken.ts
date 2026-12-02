@@ -8,8 +8,7 @@ interface ResetTokenPayload {
 
 function getResetSecret(): string {
   return (
-    process.env.PASSWORD_RESET_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.PASSWORD_RESET_SECRET?.trim() ||
     'quemydj-secure-password-reset-2026'
   );
 }
