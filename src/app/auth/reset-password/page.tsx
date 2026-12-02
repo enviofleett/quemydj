@@ -4,28 +4,63 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { KeyRound, Lock, CheckCircle2, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
+import { KeyRound, Lock, CheckCircle2, AlertTriangle, ArrowRight, Loader2, Eye, EyeOff } from 'lucide-react';
 import { getSupabaseClient } from '@/services/supabaseClient';
 
 function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const resetToken = searchParams?.get('token') || '';
+  const redirectTarget = searchParams?.get('redirect');
+  const safeRedirect = redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : '/login';
+
   const [email, setEmail] = useState('');
+  const [resolvedUserType, setResolvedUserType] = useState<'admin' | 'user'>(
+    searchParams?.get('userType') === 'admin' ? 'admin' : 'user'
+  );
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isVerifyingToken, setIsVerifyingToken] = useState(Boolean(resetToken));
+  const [tokenInvalid, setTokenInvalid] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // 1. Check for email in query params
     const queryEmail = searchParams?.get('email');
     if (queryEmail) {
       setEmail(queryEmail);
     }
 
-    // 2. Listen to Supabase auth state if user came from recovery link hash token
+    if (resetToken) {
+      setIsVerifyingToken(true);
+      fetch(`/api/auth/reset-password?token=${encodeURIComponent(resetToken)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.valid && data.email) {
+            setEmail(data.email);
+            if (data.userType === 'admin' || data.userType === 'user') {
+              setResolvedUserType(data.userType);
+            }
+            setTokenInvalid(false);
+          } else {
+            setTokenInvalid(true);
+            setError(data.error || 'This password reset link is invalid or has expired.');
+          }
+        })
+        .catch(() => {
+          // Allow submission to perform server-side check
+        })
+        .finally(() => {
+          setIsVerifyingToken(false);
+        });
+      return;
+    }
+
+    // Legacy fallback: Listen to Supabase auth state if user came from recovery link hash token
     const supabase = getSupabaseClient();
     if (supabase) {
       supabase.auth.getSession().then(({ data: { session } }) => {
@@ -46,7 +81,7 @@ function ResetPasswordForm() {
         authListener.subscription.unsubscribe();
       };
     }
-  }, [searchParams]);
+  }, [searchParams, resetToken]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,7 +104,7 @@ function ResetPasswordForm() {
       const supabase = getSupabaseClient();
       let clientUpdated = false;
 
-      if (supabase) {
+      if (supabase && !resetToken) {
         const { data: sessionData } = await supabase.auth.getSession();
         if (sessionData.session) {
           const { error: updateErr } = await supabase.auth.updateUser({
@@ -81,15 +116,15 @@ function ResetPasswordForm() {
         }
       }
 
-      // 2. Also ensure backend service client updates password in all records
-      const userType = searchParams?.get('userType') === 'admin' ? 'admin' : 'user';
+      // 2. Update password via backend service client (validates signed resetToken if present)
       const res = await fetch('/api/auth/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: email || undefined,
           newPassword,
-          userType,
+          userType: resolvedUserType,
+          resetToken: resetToken || undefined,
         }),
       });
 
@@ -101,9 +136,7 @@ function ResetPasswordForm() {
 
       setSuccess(true);
       setTimeout(() => {
-        // Direct returning guests to requests dashboard or wallet
-        const nextUrl = searchParams?.get('redirect') || '/requests';
-        router.push(nextUrl);
+        router.push(safeRedirect);
       }, 2000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'An error occurred while updating your password';
@@ -116,7 +149,6 @@ function ResetPasswordForm() {
   return (
     <div className="min-h-screen bg-[#f7f5f0] flex flex-col justify-center items-center p-4 selection:bg-emerald-500 selection:text-white font-sans">
       <div className="w-full max-w-md bg-white rounded-3xl p-8 sm:p-10 shadow-xl border border-black/[0.06] space-y-6">
-        
         {/* Brand Header */}
         <div className="flex items-center justify-between border-b border-zinc-100 pb-5">
           <Link href="/" className="flex items-center gap-2.5 group">
@@ -139,9 +171,6 @@ function ResetPasswordForm() {
               </span>
             </div>
           </Link>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-            SECURE RESET
-          </span>
         </div>
 
         {/* Title */}
@@ -154,7 +183,12 @@ function ResetPasswordForm() {
           </p>
         </div>
 
-        {success ? (
+        {isVerifyingToken ? (
+          <div className="py-8 text-center space-y-2">
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-600 mx-auto" />
+            <p className="text-xs text-zinc-500">Verifying reset link...</p>
+          </div>
+        ) : success ? (
           <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3 animate-in fade-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-6 h-6" />
@@ -166,7 +200,7 @@ function ResetPasswordForm() {
               </p>
             </div>
             <Link
-              href="/login"
+              href={safeRedirect}
               className="inline-flex items-center justify-center gap-1.5 w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs"
             >
               Go to Sign In Now <ArrowRight className="w-4 h-4" />
@@ -181,7 +215,7 @@ function ResetPasswordForm() {
               </div>
             )}
 
-            {/* Email Field (prefilled or editable) */}
+            {/* Email Field (prefilled; read-only when backed by signed token) */}
             <div className="space-y-1.5">
               <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-600">
                 Account Email
@@ -189,10 +223,11 @@ function ResetPasswordForm() {
               <input
                 type="email"
                 required
+                readOnly={Boolean(resetToken && email && !tokenInvalid)}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full text-xs font-medium py-2.5 px-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all"
+                className="w-full text-xs font-medium py-2.5 px-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all read-only:opacity-80"
               />
             </div>
 
@@ -204,15 +239,24 @@ function ResetPasswordForm() {
               <div className="relative">
                 <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-3" />
                 <input
-                  type="password"
+                  type={showNewPassword ? 'text' : 'password'}
                   required
                   autoFocus
                   minLength={8}
+                  disabled={tokenInvalid}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
-                  className="w-full text-xs font-medium py-2.5 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all"
+                  className="w-full text-xs font-medium py-2.5 pl-10 pr-10 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all disabled:opacity-50"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-2.5 p-0.5 text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
@@ -224,20 +268,29 @@ function ResetPasswordForm() {
               <div className="relative">
                 <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-3" />
                 <input
-                  type="password"
+                  type={showConfirmPassword ? 'text' : 'password'}
                   required
                   minLength={8}
+                  disabled={tokenInvalid}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter your new password"
-                  className="w-full text-xs font-medium py-2.5 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all"
+                  className="w-full text-xs font-medium py-2.5 pl-10 pr-10 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-900 focus:outline-hidden focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/10 transition-all disabled:opacity-50"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-2.5 p-0.5 text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || tokenInvalid}
               className="w-full h-11 rounded-xl bg-[#07241b] hover:bg-[#0c3529] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-md hover:shadow-lg disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
@@ -255,13 +308,12 @@ function ResetPasswordForm() {
 
         <div className="text-center pt-2 border-t border-zinc-100">
           <Link
-            href="/login"
+            href={safeRedirect}
             className="text-xs font-bold text-zinc-600 hover:text-emerald-700 transition-colors"
           >
             &larr; Back to Sign In
           </Link>
         </div>
-
       </div>
     </div>
   );

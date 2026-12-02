@@ -2,6 +2,39 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseServiceClient } from '@/services/supabaseClient';
 import { generatePasswordResetEmail } from '@/utils/emailTemplates';
 import { sendQueMyDJEmail } from '@/services/emailService';
+import { createPasswordResetToken, verifyPasswordResetToken } from '@/utils/passwordResetToken';
+
+function resolveAppBaseUrl(req: NextRequest): string {
+  const origin = req.nextUrl?.origin;
+  if (origin && (origin.startsWith('http://') || origin.startsWith('https://'))) {
+    return origin.replace(/\/+$/, '');
+  }
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    return process.env.NEXT_PUBLIC_APP_URL.replace(/\/+$/, '');
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  }
+  return 'https://www.quemydj.com';
+}
+
+export async function GET(req: NextRequest) {
+  const token = req.nextUrl.searchParams.get('token')?.trim();
+  if (!token) {
+    return NextResponse.json({ valid: false, error: 'Missing password reset token.' }, { status: 400 });
+  }
+
+  const verified = verifyPasswordResetToken(token);
+  if (!verified.valid) {
+    return NextResponse.json({ valid: false, error: verified.error }, { status: 400 });
+  }
+
+  return NextResponse.json({
+    valid: true,
+    email: verified.email,
+    userType: verified.userType,
+  });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,30 +45,33 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : null) ||
-      req.nextUrl.origin ||
-      'http://localhost:3000';
+    const resolvedUserType: 'admin' | 'user' = userType === 'admin' ? 'admin' : 'user';
+    const appUrl = resolveAppBaseUrl(req);
+
+    const token = createPasswordResetToken({
+      email: cleanEmail,
+      userType: resolvedUserType,
+    });
 
     const queryParams = new URLSearchParams();
+    queryParams.set('token', token);
     queryParams.set('email', cleanEmail);
-    if (userType === 'admin') {
+    if (resolvedUserType === 'admin') {
       queryParams.set('userType', 'admin');
     }
     if (typeof redirect === 'string' && redirect.startsWith('/')) {
       queryParams.set('redirect', redirect);
     }
 
-    const redirectUrl = `${appUrl}/auth/reset-password?${queryParams.toString()}`;
-    let resetLink = redirectUrl;
+    // Direct app-hosted reset link (avoids Supabase Site URL redirect overrides)
+    const resetLink = `${appUrl}/auth/reset-password?${queryParams.toString()}`;
     let recipientName: string | undefined = undefined;
 
     const serviceClient = getSupabaseServiceClient();
 
     if (serviceClient) {
       try {
-        if (userType === 'admin') {
+        if (resolvedUserType === 'admin') {
           const { data: adminData } = await serviceClient
             .from('admin_users')
             .select('name')
@@ -44,21 +80,7 @@ export async function POST(req: NextRequest) {
           if (adminData?.name) {
             recipientName = adminData.name;
           }
-        }
-
-        // 1. Try to generate an official Supabase recovery link
-        const { data: linkData, error: linkError } = await serviceClient.auth.admin.generateLink({
-          type: 'recovery',
-          email: cleanEmail,
-          options: {
-            redirectTo: redirectUrl,
-          },
-        });
-
-        if (!linkError && linkData?.properties?.action_link) {
-          resetLink = linkData.properties.action_link;
-        } else if (!recipientName) {
-          // If user not in Supabase Auth, check if they exist as a DJ in djs table
+        } else {
           const { data: djData } = await serviceClient
             .from('djs')
             .select('name, handle')
@@ -69,8 +91,8 @@ export async function POST(req: NextRequest) {
             recipientName = djData.name;
           }
         }
-      } catch (authErr) {
-        console.warn('[PasswordReset] Supabase recovery generation fallback:', authErr);
+      } catch (lookupErr) {
+        console.warn('[PasswordReset] Recipient name lookup skipped:', lookupErr);
       }
     }
 
@@ -94,7 +116,6 @@ export async function POST(req: NextRequest) {
       success: true,
       message: 'Password reset link generated and sent.',
       resetLink,
-      emailHtml: emailResult.html,
       delivery,
     });
   } catch (err: unknown) {

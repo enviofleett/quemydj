@@ -1,12 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { changeAdminPassword, authenticateAdminUser } from '@/services/adminAuthService';
+import { changeAdminPassword } from '@/services/adminAuthService';
 import { getSupabaseServiceClient } from '@/services/supabaseClient';
+import { verifyPasswordResetToken } from '@/utils/passwordResetToken';
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, currentPassword, newPassword, userType } = await req.json();
+    const { email, currentPassword, newPassword, userType, resetToken } = await req.json();
 
-    if (!email || !newPassword) {
+    let resolvedEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
+    let resolvedUserType = userType;
+
+    // If a signed reset token is supplied, verify it and trust its claims
+    if (typeof resetToken === 'string' && resetToken.trim().length > 0) {
+      const verified = verifyPasswordResetToken(resetToken.trim());
+      if (!verified.valid) {
+        return NextResponse.json({ error: verified.error }, { status: 400 });
+      }
+      resolvedEmail = verified.email;
+      resolvedUserType = verified.userType;
+    }
+
+    if (!resolvedEmail || !newPassword) {
       return NextResponse.json(
         { error: 'Email and new password are required' },
         { status: 400 }
@@ -20,15 +34,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const cleanEmail = email.toLowerCase().trim();
+    const cleanEmail = resolvedEmail;
 
     // 1. If changing an admin password
-    if (userType === 'admin') {
+    if (resolvedUserType === 'admin') {
       const result = await changeAdminPassword({
         email: cleanEmail,
         currentPassword,
         newPassword,
-        requireOldPassword: Boolean(currentPassword),
+        requireOldPassword: Boolean(currentPassword) && !resetToken,
       });
 
       if (!result.success) {

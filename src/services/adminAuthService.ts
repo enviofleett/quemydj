@@ -413,6 +413,21 @@ export async function changeAdminPassword(params: {
         if (error) {
           console.warn('[AdminAuth] Supabase update password error:', error);
         }
+      } else {
+        // Ensure admin user exists in Supabase Auth so password reset persists across serverless restarts
+        const { error: createErr } = await service.auth.admin.createUser({
+          email: cleanEmail,
+          password: params.newPassword,
+          email_confirm: true,
+          user_metadata: {
+            name: stored?.name || 'Super Admin',
+            role: stored?.role || 'super_admin',
+            permissions: stored?.permissions || ROLE_DEFAULT_PERMISSIONS.super_admin,
+          },
+        });
+        if (createErr) {
+          console.warn('[AdminAuth] Supabase create admin auth user warning:', createErr);
+        }
       }
     } catch (err) {
       console.warn('[AdminAuth] Supabase service update user failed:', err);
