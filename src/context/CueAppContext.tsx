@@ -133,7 +133,7 @@ const EMPTY_DJ_PLACEHOLDER: DJ = {
   name: 'Resident DJ',
   handle: '@dj',
   avatarUrl:
-    'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=300&auto=format&fit=crop&q=80',
+    '/brand-logo-circle.png',
   bannerUrl:
     'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',
   bio: '',
@@ -609,8 +609,13 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
     const randomRefNum = Math.floor(1000 + Math.random() * 9000);
     const refCode = paymentReference || `CMDJ-${randomRefNum}`;
 
+    const generatedId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(16).padStart(8, '0').slice(-8)}-4000-4000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+
     const newRequest: SongRequest = {
-      id: `req-${Date.now()}`,
+      id: generatedId,
       referenceCode: refCode,
       sessionId,
       djId: targetDj.id,

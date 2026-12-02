@@ -68,7 +68,10 @@ export function mapDbToSongRequest(row: DbSongRequest): SongRequest {
     venueId: row.venue_id || undefined,
     djId: row.dj_id,
     djName: row.dj_name,
-    djAvatar: row.dj_avatar || '',
+    djAvatar:
+      !row.dj_avatar || row.dj_avatar.includes('photo-1571266028243-3716f02d2d2e')
+        ? '/brand-logo-circle.png'
+        : row.dj_avatar,
     venueName: row.venue_name,
     song: row.song,
     guestName: row.guest_name,
@@ -96,7 +99,7 @@ export function mapDbToSongRequest(row: DbSongRequest): SongRequest {
 export function mapSongRequestToDb(req: SongRequest): Partial<DbSongRequest> {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.id);
   return {
-    id: isUuid ? req.id : undefined,
+    ...(isUuid ? { id: req.id } : {}),
     reference_code: req.referenceCode,
     session_id: req.sessionId,
     venue_id: req.venueId || null,

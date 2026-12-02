@@ -43,6 +43,8 @@ export default function GuestProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [notifyOnPlay, setNotifyOnPlay] = useState(true);
   const [activeLegalModal, setActiveLegalModal] = useState<'terms' | 'privacy' | null>(null);
 
@@ -106,9 +108,6 @@ export default function GuestProfilePage() {
     setSaveSuccessMsg('Personal details updated successfully.');
     setTimeout(() => setSaveSuccessMsg(null), 3000);
   };
-
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();

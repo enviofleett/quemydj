@@ -41,7 +41,7 @@ export default function RequestFlowPage({ params }: { params: Promise<{ sessionI
       id: 'dj-fallback',
       name: 'Resident DJ',
       handle: '@dj',
-      avatarUrl: 'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=300&auto=format&fit=crop&q=80',
+      avatarUrl: '/brand-logo-circle.png',
       genres: ['Afrobeats', 'Amapiano'],
       currentVenue: {
         name: 'Live Club Booth',

@@ -60,8 +60,9 @@ function mapDbRowToDj(row: DbDjRow): DJ {
     name: row.name,
     handle: row.handle.startsWith('@') ? row.handle : `@${row.handle}`,
     avatarUrl:
-      row.avatar_url ||
-      'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=300&auto=format&fit=crop&q=80',
+      !row.avatar_url || row.avatar_url.includes('photo-1571266028243-3716f02d2d2e')
+        ? '/brand-logo-circle.png'
+        : row.avatar_url,
     bannerUrl:
       row.banner_url ||
       'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',

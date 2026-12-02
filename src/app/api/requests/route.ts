@@ -107,8 +107,11 @@ export async function POST(request: NextRequest) {
       `CMDJ-${Date.now().toString().slice(-5)}-${Math.floor(1000 + Math.random() * 9000)}`;
     const now = new Date().toISOString();
 
+    const isUuid = (v?: string) =>
+      Boolean(v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v));
+
     const newRequest: SongRequest = {
-      id: suppliedId?.trim() || `req-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      id: isUuid(suppliedId?.trim()) ? suppliedId!.trim() : crypto.randomUUID(),
       referenceCode,
       sessionId: resolvedSessionId,
       venueId: venue?.id,

@@ -77,7 +77,7 @@ export async function POST(req: Request) {
           name: displayName,
           handle,
           avatar_url:
-            'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=300&auto=format&fit=crop&q=80',
+            '/brand-logo-circle.png',
           banner_url:
             'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',
           bio: 'Live Resident DJ on QueMyDJ.',

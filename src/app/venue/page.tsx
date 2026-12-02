@@ -102,7 +102,7 @@ export default function VenueOwnerPortalPage() {
       name: 'Resident DJ',
       handle: '@resident',
       avatarUrl:
-        'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=300&auto=format&fit=crop&q=80',
+        '/brand-logo-circle.png',
       liveSession: {
         id: 'session-skyline',
         passcode: 'SKY99',
@@ -1326,7 +1326,7 @@ export default function VenueOwnerPortalPage() {
                   id: `dj-${Date.now().toString(36)}`,
                   name: newDjName.trim(),
                   handle: cleanHandle,
-                  avatarUrl: 'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=300&auto=format&fit=crop&q=80',
+                  avatarUrl: '/brand-logo-circle.png',
                   bannerUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',
                   bio: `Resident DJ performing at ${activeVenue.name}.`,
                   genres: newDjGenres.split(',').map((g: string) => g.trim()).filter(Boolean),

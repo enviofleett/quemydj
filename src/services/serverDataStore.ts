@@ -95,7 +95,10 @@ export async function listDjs(): Promise<DJ[]> {
           id: row.id,
           name: row.name,
           handle: row.handle,
-          avatarUrl: row.avatar_url || '',
+          avatarUrl:
+            !row.avatar_url || row.avatar_url.includes('photo-1571266028243-3716f02d2d2e')
+              ? '/brand-logo-circle.png'
+              : row.avatar_url,
           bannerUrl: row.banner_url || '',
           bio: row.bio || '',
           genres: Array.isArray(row.genres) ? row.genres : [],

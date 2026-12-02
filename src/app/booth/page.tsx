@@ -213,6 +213,13 @@ export default function MobileSocialHomePage() {
     };
   }, []);
 
+  // Blur background trigger buttons before Vaul applies aria-hidden to background containers
+  useEffect(() => {
+    if ((showScannerModal || activeScannedDj) && typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  }, [showScannerModal, activeScannedDj]);
+
   // Filter requests belonging to this guest
   const [statusFilter, setStatusFilter] = useState<'all' | 'playing' | 'waiting' | 'played'>('all');
 

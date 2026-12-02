@@ -148,7 +148,7 @@ export async function onboardDjByAgent(input: OnboardDjInput): Promise<OnboardDj
     id: djId,
     name: input.djName,
     handle,
-    avatarUrl: 'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=300&auto=format&fit=crop&q=80',
+    avatarUrl: '/brand-logo-circle.png',
     bannerUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',
     bio: `Resident DJ onboarded by field agent ${agent.fullName}`,
     genres: ['Afrobeats', 'Amapiano', 'Hip Hop'],
