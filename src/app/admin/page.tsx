@@ -1131,7 +1131,7 @@ export default function EnterpriseAdminDashboard() {
       {/* Change Password Modal */}
       {isPasswordModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-sm bg-white border border-zinc-200 rounded-2xl p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-white border border-zinc-200 rounded-2xl p-6 shadow-xl space-y-5">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs">
@@ -1216,6 +1216,9 @@ export default function EnterpriseAdminDashboard() {
                 </button>
               </div>
             </form>
+            <div className="p-5 pt-0">
+              <AdminPaystackSetupCard />
+            </div>
           </div>
         </div>
       )}
@@ -1238,7 +1241,6 @@ export default function EnterpriseAdminDashboard() {
 
       {/* 3. MAIN WORKSPACE CANVAS (MOBILE-FIRST PADDING) */}
       <main className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full flex-1 space-y-6">
-        <AdminPaystackSetupCard />
         {isLoading && !adminData ? (
           <div className="py-28 flex flex-col items-center justify-center gap-3 text-zinc-400">
             <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />

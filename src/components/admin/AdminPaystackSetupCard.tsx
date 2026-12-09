@@ -8,10 +8,7 @@ interface BankOption {
   code: string;
 }
 
-type AccountRole = 'admin' | 'agent' | 'dj' | 'venue';
-
 interface CreatedSubaccountRecord {
-  role: AccountRole;
   bankName: string;
   accountNumber: string;
   accountName: string;
@@ -20,7 +17,6 @@ interface CreatedSubaccountRecord {
 }
 
 export const AdminPaystackSetupCard: React.FC = () => {
-  const [role, setRole] = useState<AccountRole>('admin');
   const [banks, setBanks] = useState<BankOption[]>([]);
   const [bankCode, setBankCode] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
@@ -94,7 +90,7 @@ export const AdminPaystackSetupCard: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          role,
+          role: 'admin',
           bankCode: bank.code,
           bankName: bank.name,
           accountNumber,
@@ -109,7 +105,6 @@ export const AdminPaystackSetupCard: React.FC = () => {
 
       setCreatedRecords((prev) => [
         {
-          role,
           bankName: data.bankName || bank.name,
           accountNumber: data.accountNumber || accountNumber,
           accountName: data.accountName || accountName.trim(),
@@ -135,30 +130,15 @@ export const AdminPaystackSetupCard: React.FC = () => {
         </div>
         <div>
           <h2 className="text-[15px] font-semibold text-zinc-900 dark:text-white">
-            Paystack Bank &amp; Subaccount Onboarding
+            Admin Payout Bank &amp; Subaccount
           </h2>
           <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
-            Create Paystack Transfer Recipients &amp; Subaccounts via API for Admin, Agents, DJs, and Venue Owners.
+            Link your Admin bank account to automatically create your Paystack Subaccount for commission settlements.
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div>
-          <label className="block text-[12px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
-            Account Role
-          </label>
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as AccountRole)}
-            className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[13px]"
-          >
-            <option value="admin">Admin</option>
-            <option value="agent">Agent</option>
-            <option value="dj">DJ</option>
-            <option value="venue">Venue Owner</option>
-          </select>
-        </div>
+      <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
 
         <div>
           <label className="block text-[12px] font-medium text-zinc-600 dark:text-zinc-400 mb-1">
@@ -220,7 +200,7 @@ export const AdminPaystackSetupCard: React.FC = () => {
           </div>
         </div>
 
-        <div className="sm:col-span-2 lg:col-span-4 flex items-center justify-between gap-3 pt-1">
+        <div className="sm:col-span-3 flex items-center justify-between gap-3 pt-1">
           {error ? (
             <span className="text-[12px] text-rose-500">{error}</span>
           ) : (
@@ -247,7 +227,7 @@ export const AdminPaystackSetupCard: React.FC = () => {
             >
               <div className="flex items-center gap-1.5 font-medium">
                 <CheckCircle2 className="w-4 h-4" />
-                <span className="uppercase">{rec.role}</span> · {rec.accountName} ({rec.bankName} · {rec.accountNumber})
+                <span>Admin</span> · {rec.accountName} ({rec.bankName} · {rec.accountNumber})
               </div>
               <div className="font-mono text-[11px]">
                 {rec.subaccountCode ? `Subaccount: ${rec.subaccountCode} · ` : ''}
