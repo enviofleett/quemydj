@@ -124,6 +124,18 @@ export async function POST(req: NextRequest) {
       html: emailResult.html,
     });
 
+    if (!delivery.success) {
+      console.error(`[PasswordReset] Email delivery failed for ${cleanEmail}:`, delivery.error);
+      return NextResponse.json(
+        {
+          success: false,
+          error: delivery.error || 'Could not send password reset email. Check Resend domain/API key.',
+          delivery,
+        },
+        { status: 502 }
+      );
+    }
+
     console.log(`[PasswordReset] Password reset email generated for ${cleanEmail} (Delivery mode: ${delivery.mode}): ${resetLink}`);
 
     return NextResponse.json({

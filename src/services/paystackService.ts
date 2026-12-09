@@ -80,6 +80,9 @@ export function buildPaystackSplitConfig(params: {
   overrideSplitCode?: string;
   overrideVenueSubaccount?: string;
   overrideDjSubaccount?: string;
+  overrideAdminSubaccount?: string;
+  overrideAgentSubaccount?: string;
+  agentPercentage?: number;
 }): {
   splitBreakdown: SplitBreakdown;
   paystackFields: Record<string, unknown>;
@@ -107,6 +110,14 @@ export function buildPaystackSplitConfig(params: {
     params.dj?.paystackSubaccountCode ||
     process.env.PAYSTACK_DEFAULT_DJ_SUBACCOUNT?.trim();
 
+  const adminSub =
+    params.overrideAdminSubaccount ||
+    process.env.PAYSTACK_ADMIN_SUBACCOUNT?.trim();
+
+  const agentSub =
+    params.overrideAgentSubaccount ||
+    process.env.PAYSTACK_DEFAULT_AGENT_SUBACCOUNT?.trim();
+
   const isValidSplitCode = (code?: string) => Boolean(code && code.startsWith('SPL_'));
   const isValidSubaccount = (code?: string) => Boolean(code && code.startsWith('ACCT_'));
 
@@ -118,7 +129,27 @@ export function buildPaystackSplitConfig(params: {
     };
   }
 
-  if (isValidSubaccount(venueSub) && isValidSubaccount(djSub)) {
+  const agentShare =
+    isValidSubaccount(agentSub) && typeof params.agentPercentage === 'number' && params.agentPercentage > 0
+      ? Math.min(params.agentPercentage, splitRule.platformPercentage)
+      : 0;
+  const adminShare = Math.max(0, splitRule.platformPercentage - agentShare);
+
+  const subaccounts: Array<{ subaccount: string; share: number }> = [];
+  if (isValidSubaccount(djSub) && splitRule.djPercentage > 0) {
+    subaccounts.push({ subaccount: djSub!, share: splitRule.djPercentage });
+  }
+  if (isValidSubaccount(venueSub) && splitRule.venuePercentage > 0) {
+    subaccounts.push({ subaccount: venueSub!, share: splitRule.venuePercentage });
+  }
+  if (isValidSubaccount(adminSub) && adminShare > 0) {
+    subaccounts.push({ subaccount: adminSub!, share: adminShare });
+  }
+  if (isValidSubaccount(agentSub) && agentShare > 0) {
+    subaccounts.push({ subaccount: agentSub!, share: agentShare });
+  }
+
+  if (subaccounts.length >= 2) {
     return {
       splitBreakdown,
       routingMode: 'dynamic_multi_split',
@@ -126,25 +157,22 @@ export function buildPaystackSplitConfig(params: {
         split: {
           type: 'percentage',
           currency: (params.currency || 'NGN').toUpperCase(),
-          subaccounts: [
-            { subaccount: venueSub, share: splitRule.venuePercentage },
-            { subaccount: djSub, share: splitRule.djPercentage },
-          ],
+          subaccounts,
           bearer_type: 'account',
         },
       },
     };
   }
 
-  const singleSub = isValidSubaccount(djSub) ? djSub : isValidSubaccount(venueSub) ? venueSub : undefined;
-  if (singleSub) {
-    const subShareKobo = isValidSubaccount(djSub) ? splitBreakdown.djKobo : splitBreakdown.venueKobo;
+  if (subaccounts.length === 1) {
+    const only = subaccounts[0];
+    const subShareKobo = Math.round((splitBreakdown.grossKobo * only.share) / 100);
     const platformRetentionKobo = Math.max(0, splitBreakdown.grossKobo - subShareKobo);
     return {
       splitBreakdown,
       routingMode: 'single_subaccount',
       paystackFields: {
-        subaccount: singleSub,
+        subaccount: only.subaccount,
         transaction_charge: platformRetentionKobo,
         bearer: 'account',
       },
