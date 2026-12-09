@@ -10,7 +10,12 @@ function isLocalhostUrl(url: string): boolean {
 
 function resolveAppBaseUrl(req: NextRequest): string {
   const envAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (envAppUrl && /^https?:\/\//i.test(envAppUrl) && !isLocalhostUrl(envAppUrl)) {
+  if (
+    envAppUrl &&
+    /^https?:\/\//i.test(envAppUrl) &&
+    !isLocalhostUrl(envAppUrl) &&
+    !/\.supabase\.co/i.test(envAppUrl)
+  ) {
     return envAppUrl.replace(/\/+$/, '');
   }
 
