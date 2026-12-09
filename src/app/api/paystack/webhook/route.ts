@@ -178,6 +178,23 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    if (
+      (event.event === 'transfer.success' ||
+        event.event === 'transfer.failed' ||
+        event.event === 'transfer.reversed') &&
+      event.data.reference
+    ) {
+      console.info(
+        `[Paystack Webhook] ${event.event} for transfer ${event.data.reference} (status: ${event.data.status || 'unknown'})`
+      );
+      return NextResponse.json({
+        received: true,
+        event: event.event,
+        reference: event.data.reference,
+        status: event.data.status || event.event.split('.')[1],
+      });
+    }
+
     return NextResponse.json({
       received: true,
       ignored: true,

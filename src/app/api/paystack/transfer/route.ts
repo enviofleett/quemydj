@@ -26,6 +26,21 @@ export async function POST(req: Request) {
     const reference = `CMDJ-PAY-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const { secretKey, mode, isConfigured } = getPaystackConfig();
 
+    if (process.env.NODE_ENV === 'production') {
+      if (!isConfigured || !secretKey) {
+        return NextResponse.json(
+          { error: 'Paystack secret key is not configured for live transfers.' },
+          { status: 503 }
+        );
+      }
+      if (recipientCode.startsWith('RCP_SIM_')) {
+        return NextResponse.json(
+          { error: 'Simulated bank recipient cannot be used for live payouts. Please re-link your bank account.' },
+          { status: 400 }
+        );
+      }
+    }
+
     if (!isConfigured || !secretKey || recipientCode.startsWith('RCP_SIM_')) {
       return NextResponse.json({
         success: true,

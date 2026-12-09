@@ -90,7 +90,7 @@ export const MusicLibraryPanel: React.FC<MusicLibraryPanelProps> = ({
 
     setIsSearchingOnline(true);
     try {
-      const res = await fetch(`/api/music/search?q=${encodeURIComponent(query)}`);
+      const res = await fetch(`/api/music/search?q=${encodeURIComponent(query)}&type=deezer`);
       if (res.ok) {
         const data = await res.json();
         setOnlineResults(

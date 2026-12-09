@@ -31,8 +31,8 @@ async function verifyTransactionReference(reference: string, allowSimulated: boo
 
   const paystackConfig = getPaystackConfig();
 
-  // If allowSimulated is explicitly true, allow testing flow without external card swipe
-  if (allowSimulated) {
+  // If allowSimulated is explicitly true, allow testing flow without external card swipe (non-production only)
+  if (allowSimulated && process.env.NODE_ENV !== 'production') {
     const isKnownTestPrefix = /^(CMDJ|WAL|TEST)-/i.test(cleanRef);
     if (intent || existingRequest || isKnownTestPrefix) {
       const amountKobo = intent?.amountKobo || (existingRequest ? existingRequest.total * 100 : 550000);
@@ -161,7 +161,14 @@ async function verifyTransactionReference(reference: string, allowSimulated: boo
     }
   }
 
-  // Simulation / Test fallback when Paystack secret is not configured
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json(
+      { error: 'Paystack secret key is not configured for live verification.', verified: false },
+      { status: 503 }
+    );
+  }
+
+  // Simulation / Test fallback when Paystack secret is not configured (non-production only)
   const isKnownTestPrefix = /^(CMDJ|WAL|TEST)-/i.test(cleanRef);
   if (intent || existingRequest || (allowSimulated && isKnownTestPrefix)) {
     const amountKobo = intent?.amountKobo || (existingRequest ? existingRequest.total * 100 : 550000);

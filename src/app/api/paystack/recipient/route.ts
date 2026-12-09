@@ -19,6 +19,12 @@ export async function POST(req: Request) {
     const { secretKey, mode, isConfigured } = getPaystackConfig();
 
     if (!isConfigured || !secretKey) {
+      if (process.env.NODE_ENV === 'production') {
+        return NextResponse.json(
+          { error: 'Paystack secret key is not configured for live recipient registration.' },
+          { status: 503 }
+        );
+      }
       return NextResponse.json({
         success: true,
         mode: 'simulation',

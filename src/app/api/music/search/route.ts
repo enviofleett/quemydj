@@ -37,8 +37,8 @@ interface AudiusTrackItem {
   is_streamable?: boolean;
 }
 
-type ProviderName = 'audius' | 'itunes' | 'youtube';
-type SearchType = 'all' | 'official' | 'streaming' | 'audius' | 'itunes' | 'youtube';
+type ProviderName = 'audius' | 'itunes' | 'youtube' | 'deezer';
+type SearchType = 'all' | 'official' | 'streaming' | 'audius' | 'itunes' | 'youtube' | 'deezer';
 
 interface CacheEntry {
   results: Song[];
@@ -68,7 +68,7 @@ function getCache(): Map<string, CacheEntry> {
 
 function getCooldowns(): Record<ProviderName, number> {
   if (!globalThis.__quemydjProviderCooldowns) {
-    globalThis.__quemydjProviderCooldowns = { audius: 0, itunes: 0, youtube: 0 };
+    globalThis.__quemydjProviderCooldowns = { audius: 0, itunes: 0, youtube: 0, deezer: 0 };
   }
   return globalThis.__quemydjProviderCooldowns;
 }
@@ -423,9 +423,69 @@ async function searchYouTube(query: string, limit: number): Promise<{ tracks: So
   }
 }
 
+async function searchDeezer(query: string, limit: number): Promise<{ tracks: Song[]; ok: boolean }> {
+  if (isProviderCoolingDown('deezer')) {
+    return { tracks: [], ok: false };
+  }
+  try {
+    const res = await fetch(
+      `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=${Math.min(25, limit * 2)}`,
+      { signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) }
+    );
+    if (res.status === 429) {
+      setProviderCooldown('deezer', res.headers.get('retry-after'));
+      return { tracks: [], ok: false };
+    }
+    if (!res.ok) return { tracks: [], ok: false };
+
+    const json = (await res.json()) as {
+      data?: Array<{
+        id: number;
+        title: string;
+        title_short?: string;
+        duration?: number;
+        rank?: number;
+        preview?: string;
+        link?: string;
+        artist?: { name?: string };
+        album?: { title?: string; cover_big?: string; cover_medium?: string; cover?: string };
+      }>;
+    };
+
+    const items = (json.data || []).sort((a, b) => (b.rank || 0) - (a.rank || 0));
+    const tracks: Song[] = items
+      .filter((item) => item.title && item.artist?.name)
+      .map((item) => ({
+        id: `deezer-${item.id}`,
+        title: item.title,
+        artist: item.artist?.name || 'Unknown Artist',
+        album: item.album?.title || 'Single',
+        coverUrl:
+          item.album?.cover_big ||
+          item.album?.cover_medium ||
+          item.album?.cover ||
+          '/images/default-cover.png',
+        duration: formatDuration(item.duration || 180),
+        genre: 'Afrobeats / Pop',
+        bpm: 112,
+        musicalKey: 'C major',
+        releaseYear: new Date().getFullYear(),
+        previewUrl: item.preview || undefined,
+        externalUrl: item.link || undefined,
+        source: 'catalog',
+      }));
+
+    return { tracks: tracks.slice(0, limit), ok: true };
+  } catch {
+    return { tracks: [], ok: false };
+  }
+}
+
 function resolveProviders(rawType: string): ProviderName[] {
   const normalized = rawType.toLowerCase() as SearchType;
   switch (normalized) {
+    case 'deezer':
+      return ['deezer'];
     case 'audius':
       return ['audius'];
     case 'itunes':
@@ -452,12 +512,26 @@ function searchLocalFallbackCatalog(query: string, limit: number): Song[] {
   ).slice(0, limit);
 }
 
+function normalizeTrackKey(artist: string, title: string): string {
+  const cleanTitle = title
+    .toLowerCase()
+    .replace(/\((remaster(ed)?|live|acoustic|us mix|radio edit|clean|explicit)[^)]*\)/gi, '')
+    .replace(/-\s*(remaster(ed)?|live|radio edit).*$/i, '')
+    .replace(/[^a-z0-9]/g, '');
+  const cleanArtist = artist.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return `${cleanArtist}::${cleanTitle}`;
+}
+
 function deduplicateTracks(tracks: Song[]): Song[] {
   const seenIds = new Set<string>();
+  const seenKeys = new Set<string>();
   const out: Song[] = [];
   for (const track of tracks) {
     if (seenIds.has(track.id)) continue;
+    const key = normalizeTrackKey(track.artist, track.title);
+    if (seenKeys.has(key)) continue;
     seenIds.add(track.id);
+    seenKeys.add(key);
     out.push(track);
   }
   return out;
@@ -504,6 +578,7 @@ export async function GET(request: NextRequest) {
     if (!searchPromise) {
       searchPromise = (async () => {
         const providerTasks = providers.map(async (p) => {
+          if (p === 'deezer') return { provider: p, ...(await searchDeezer(cleanQuery, limit)) };
           if (p === 'audius') return { provider: p, ...(await searchAudius(cleanQuery, limit)) };
           if (p === 'itunes') return { provider: p, ...(await searchITunes(cleanQuery, limit)) };
           return { provider: p, ...(await searchYouTube(cleanQuery, Math.min(limit, 8))) };

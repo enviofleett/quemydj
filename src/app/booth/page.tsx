@@ -46,6 +46,9 @@ export default function MobileSocialHomePage() {
   // State: Song selection & Payment inside DJ sheet
   const [songSearchQuery, setSongSearchQuery] = useState('');
   const [selectedSong, setSelectedSong] = useState<Song | null>(null);
+  const [showManualSongForm, setShowManualSongForm] = useState(false);
+  const [manualSongTitle, setManualSongTitle] = useState('');
+  const [manualArtistName, setManualArtistName] = useState('');
   const [selectedGenre, setSelectedGenre] = useState<string>('All');
   const [searchSourceTab, setSearchSourceTab] = useState<'all' | 'official' | 'youtube'>('all');
   const [guestName, setGuestName] = useState('');
@@ -307,50 +310,64 @@ export default function MobileSocialHomePage() {
     connectToDj(dj, true);
   };
 
-  const handleSubmitRequest = (e: React.FormEvent) => {
+  const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSong || !activeScannedDj?.liveSession) return;
 
     setIsPaying(true);
 
-    setTimeout(() => {
-      setIsPaying(false);
+    try {
+      const res = await fetch('/api/paystack/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: activeScannedDj.liveSession.basePrice,
+          tip: 0,
+          sessionId: activeScannedDj.liveSession.id,
+          djId: activeScannedDj.id,
+          song: selectedSong,
+          guestName: guestName.trim() || 'Guest',
+          guestNote: guestNote.trim() || undefined,
+          currency: 'NGN',
+          type: 'song_request',
+          callbackUrl: `${window.location.origin}/booth`,
+        }),
+      });
 
+      const data = await res.json();
+
+      if (!res.ok) {
+        setIsPaying(false);
+        alert(data.error || 'Could not initialize Paystack payment. Please try again.');
+        return;
+      }
+
+      const authUrl = data.authorization_url || data.authorizationUrl || data.data?.authorization_url;
+      if (authUrl) {
+        window.location.href = authUrl;
+        return;
+      }
+
+      // Fallback only if simulation mode returned without a redirect URL
+      setIsPaying(false);
       createRequest({
-        sessionId: activeScannedDj.liveSession!.id,
+        sessionId: activeScannedDj.liveSession.id,
         djId: activeScannedDj.id,
         song: selectedSong,
         guestName: guestName.trim() || 'Guest',
         guestNote: guestNote.trim() || undefined,
-        amount: activeScannedDj.liveSession!.basePrice,
+        amount: activeScannedDj.liveSession.basePrice,
         tip: 0,
-        paymentMethod: 'Apple Pay',
+        paymentMethod: 'Paystack',
       });
-
-      try {
-        confetti({
-          particleCount: 50,
-          spread: 60,
-          origin: { y: 0.65 },
-        });
-      } catch {}
-
       setPaymentSuccess(true);
       setSelectedSong(null);
       setSongSearchQuery('');
       setGuestNote('');
-
-      // Auto-return to home page after 1.8s so guest immediately sees their queued song
-      setTimeout(() => {
-        setPaymentSuccess(false);
-        setActiveScannedDj(null);
-        // Scroll smoothly to the live requests section
-        const reqEl = document.getElementById('your-requests-section');
-        if (reqEl) {
-          reqEl.scrollIntoView({ behavior: 'smooth' });
-        }
-      }, 1800);
-    }, 650);
+    } catch {
+      setIsPaying(false);
+      alert('Network error while connecting to Paystack. Please try again.');
+    }
   };
 
   return (
@@ -1089,6 +1106,64 @@ export default function MobileSocialHomePage() {
                             {genre}
                           </button>
                         )
+                      )}
+                    </div>
+
+                    {/* Manual Song & Artist Entry */}
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowManualSongForm((prev) => !prev)}
+                        className="text-[12px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white underline underline-offset-2 transition-colors"
+                      >
+                        {showManualSongForm
+                          ? 'Hide manual song entry'
+                          : "Can't find your song? Add song & artist manually"}
+                      </button>
+
+                      {showManualSongForm && (
+                        <div className="p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 space-y-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                              type="text"
+                              value={manualSongTitle}
+                              onChange={(e) => setManualSongTitle(e.target.value)}
+                              placeholder="Song title (e.g. African Queen)"
+                              className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[13px] text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-white"
+                            />
+                            <input
+                              type="text"
+                              value={manualArtistName}
+                              onChange={(e) => setManualArtistName(e.target.value)}
+                              placeholder="Artist name (e.g. 2Baba)"
+                              className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[13px] text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-white"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            disabled={!manualSongTitle.trim() || !manualArtistName.trim()}
+                            onClick={() => {
+                              const customSong: Song = {
+                                id: `manual-${Date.now()}`,
+                                title: manualSongTitle.trim(),
+                                artist: manualArtistName.trim(),
+                                album: 'Custom Request',
+                                coverUrl: '/images/default-cover.png',
+                                duration: '3:30',
+                                genre: selectedGenre !== 'All' ? selectedGenre : 'Custom',
+                                bpm: 112,
+                                musicalKey: 'C major',
+                                releaseYear: new Date().getFullYear(),
+                                source: 'catalog',
+                              };
+                              setSelectedSong(customSong);
+                              setShowManualSongForm(false);
+                            }}
+                            className="h-9 px-4 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-[13px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+                          >
+                            Use This Song
+                          </button>
+                        </div>
                       )}
                     </div>
 

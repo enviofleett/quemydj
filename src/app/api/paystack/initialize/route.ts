@@ -242,7 +242,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Standard high-reliability test/simulation fallback when PAYSTACK_SECRET_KEY is not configured
+    if (process.env.NODE_ENV === 'production') {
+      return NextResponse.json(
+        { error: 'Paystack secret key is not configured for live payments.' },
+        { status: 503 }
+      );
+    }
+
+    // Standard high-reliability test/simulation fallback when PAYSTACK_SECRET_KEY is not configured (non-production only)
     return NextResponse.json({
       status: 'success',
       mode: 'simulation',
