@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { useCueApp } from '@/context/CueAppContext';
 import { SongRequest, Song, RequestStatus } from '@/types';
-import { analyzeTrackCompatibility } from '@/services/smartQueueService';
 import {
   Check,
   X,
@@ -99,7 +98,6 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
   onPauseBridgeTrack,
 }) => {
   const { requests, updateRequestStatus, processRefund } = useCueApp();
-  const [queueMode, setQueueMode] = useState<'smart' | 'manual'>('smart');
   const [filterTab, setFilterTab] = useState<'active' | 'completed' | 'all'>('active');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -131,15 +129,15 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
     return true;
   });
 
-  const requestsWithAnalysis = filteredRequests.map((req) => ({
-    req,
-    analysis: analyzeTrackCompatibility(activeBridgeSong, req),
-  }));
+  // Strictly 1st come, 1st served: sort by createdAt ascending (earliest first)
+  const displayRequests = [...filteredRequests].sort((a, b) => {
+    const timeDiff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    return timeDiff !== 0 ? timeDiff : a.id.localeCompare(b.id);
+  });
 
-  const displayRequests =
-    queueMode === 'smart' && filterTab === 'active'
-      ? [...requestsWithAnalysis].sort((a, b) => b.analysis.matchScore - a.analysis.matchScore)
-      : requestsWithAnalysis;
+  const firstPendingId = displayRequests.find(
+    (r) => r.status === 'waiting' || r.status === 'new_request'
+  )?.id;
 
   return (
     <div className="flex flex-col flex-1 min-h-[420px] bg-[var(--dj-bg-card)] rounded-2xl border border-[var(--dj-border)] overflow-hidden transition-colors">
@@ -168,29 +166,10 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
           ))}
         </div>
 
-        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--dj-bg-control)] border border-[var(--dj-border)] shrink-0">
-          <button
-            type="button"
-            onClick={() => setQueueMode('smart')}
-            className={`px-2.5 py-1 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-              queueMode === 'smart'
-                ? 'bg-[var(--dj-bg-card)] text-[var(--dj-text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                : 'text-[var(--dj-text-muted)] hover:text-[var(--dj-text-primary)]'
-            }`}
-          >
-            Best Match
-          </button>
-          <button
-            type="button"
-            onClick={() => setQueueMode('manual')}
-            className={`px-2.5 py-1 rounded-md text-[12px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
-              queueMode === 'manual'
-                ? 'bg-[var(--dj-bg-card)] text-[var(--dj-text-primary)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                : 'text-[var(--dj-text-muted)] hover:text-[var(--dj-text-primary)]'
-            }`}
-          >
-            Newest
-          </button>
+        <div className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[var(--dj-bg-control)] border border-[var(--dj-border)] shrink-0">
+          <span className="text-[12px] font-medium text-[var(--dj-text-secondary)] whitespace-nowrap">
+            1st Come, 1st Served
+          </span>
         </div>
       </div>
 
@@ -209,8 +188,9 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
             </p>
           </div>
         ) : (
-          displayRequests.map(({ req }) => {
+          displayRequests.map((req) => {
             const isAwaitingOrNew = req.status === 'waiting' || req.status === 'new_request';
+            const isFirstPending = req.id === firstPendingId;
             const isAccepted = req.status === 'accepted' || req.status === 'preparing';
             const isPlayingThisBridge = activeBridgeSong?.id === req.song.id && isPlayingBridge;
             const statusInfo = STATUS_META[req.status] || STATUS_META.waiting;
@@ -373,8 +353,18 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
                           {isAwaitingOrNew && (
                             <button
                               type="button"
+                              disabled={!isFirstPending}
+                              title={
+                                isFirstPending
+                                  ? 'Accept request'
+                                  : 'Handle earlier pending request first (1st come, 1st served)'
+                              }
                               onClick={() => updateRequestStatus(req.id, 'accepted')}
-                              className="h-7 px-3 rounded-lg text-[12px] font-medium bg-[var(--dj-text-primary)] text-[var(--dj-bg-header)] hover:opacity-90 transition-opacity flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                              className={`h-7 px-3 rounded-lg text-[12px] font-medium transition-opacity flex items-center gap-1 whitespace-nowrap ${
+                                isFirstPending
+                                  ? 'bg-[var(--dj-text-primary)] text-[var(--dj-bg-header)] hover:opacity-90 cursor-pointer'
+                                  : 'bg-[var(--dj-bg-control)] text-[var(--dj-text-muted)] border border-[var(--dj-border)] opacity-60 cursor-not-allowed'
+                              }`}
                             >
                               <Check className="w-3.5 h-3.5" />
                               <span>Accept</span>
