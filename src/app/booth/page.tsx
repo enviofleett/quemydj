@@ -310,6 +310,31 @@ export default function MobileSocialHomePage() {
     connectToDj(dj, true);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('reference') || params.get('trxref');
+    if (!ref) return;
+
+    fetch(`/api/paystack/verify?reference=${encodeURIComponent(ref)}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.verified) {
+          setPaymentSuccess(true);
+          try {
+            confetti({ particleCount: 50, spread: 60, origin: { y: 0.65 } });
+          } catch {}
+          window.history.replaceState({}, '', window.location.pathname);
+          setTimeout(() => {
+            setPaymentSuccess(false);
+            const reqEl = document.getElementById('your-requests-section');
+            if (reqEl) reqEl.scrollIntoView({ behavior: 'smooth' });
+          }, 1800);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSong || !activeScannedDj?.liveSession) return;
