@@ -57,29 +57,38 @@ export async function POST(req: NextRequest) {
 
     // 2. If changing a regular user password (DJ / Guest)
     const serviceClient = getSupabaseServiceClient();
-    if (serviceClient) {
-      // Find user by email in Supabase Auth
-      const { data: listData, error: listError } = await serviceClient.auth.admin.listUsers();
-      if (!listError && listData?.users) {
-        const user = listData.users.find((u) => u.email?.toLowerCase() === cleanEmail);
-        if (user) {
-          const { error: updateError } = await serviceClient.auth.admin.updateUserById(user.id, {
-            password: newPassword,
-          });
-
-          if (updateError) {
-            return NextResponse.json({ error: updateError.message }, { status: 400 });
-          }
-
-          return NextResponse.json({
-            success: true,
-            message: 'Password updated successfully.',
-          });
-        }
-      }
+    if (!serviceClient) {
+      return NextResponse.json(
+        { error: 'Auth service is not configured. Please contact support.' },
+        { status: 503 }
+      );
     }
 
-    // If local demo mode or user not in Supabase Auth, return success confirmation
+    // Find user by email in Supabase Auth (use large perPage so users beyond #50 are found)
+    const { data: listData, error: listError } = await serviceClient.auth.admin.listUsers({
+      page: 1,
+      perPage: 1000,
+    });
+    if (listError) {
+      return NextResponse.json({ error: listError.message }, { status: 500 });
+    }
+
+    const user = listData?.users?.find((u) => u.email?.toLowerCase() === cleanEmail);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'No account found with that email address.' },
+        { status: 404 }
+      );
+    }
+
+    const { error: updateError } = await serviceClient.auth.admin.updateUserById(user.id, {
+      password: newPassword,
+    });
+
+    if (updateError) {
+      return NextResponse.json({ error: updateError.message }, { status: 400 });
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Password updated successfully.',
