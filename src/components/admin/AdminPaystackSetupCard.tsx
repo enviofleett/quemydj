@@ -33,6 +33,13 @@ export const AdminPaystackSetupCard: React.FC = () => {
 
   useEffect(() => {
     let active = true;
+    try {
+      const saved = localStorage.getItem('quemydj_admin_payout_bank');
+      if (saved) {
+        const parsed = JSON.parse(saved) as CreatedSubaccountRecord[];
+        if (Array.isArray(parsed)) setCreatedRecords(parsed);
+      }
+    } catch {}
     fetch('/api/paystack/banks')
       .then((r) => r.json())
       .then((d) => {
@@ -108,16 +115,20 @@ export const AdminPaystackSetupCard: React.FC = () => {
         return;
       }
 
-      setCreatedRecords((prev) => [
-        {
-          bankName: data.bankName || bank.name,
-          accountNumber: data.accountNumber || accountNumber,
-          accountName: data.accountName || accountName.trim(),
-          recipientCode: data.recipientCode,
-          subaccountCode: data.subaccountCode,
-        },
-        ...prev,
-      ]);
+      const newRecord: CreatedSubaccountRecord = {
+        bankName: data.bankName || bank.name,
+        accountNumber: data.accountNumber || accountNumber,
+        accountName: data.accountName || accountName.trim(),
+        recipientCode: data.recipientCode,
+        subaccountCode: data.subaccountCode,
+      };
+      setCreatedRecords((prev) => {
+        const next = [newRecord, ...prev];
+        try {
+          localStorage.setItem('quemydj_admin_payout_bank', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
       setAccountNumber('');
       setAccountName('');
     } catch {
