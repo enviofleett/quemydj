@@ -2107,21 +2107,15 @@ export default function EnterpriseAdminDashboard() {
                         type="button"
                         disabled={!dj.paystackRecipientCode || approvingPartnerId === dj.id || approvedPartnerIds[dj.id]}
                         onClick={async () => {
-                          let targetEmail = (dj as { email?: string }).email || '';
-                          if (!targetEmail.includes('@')) {
-                            targetEmail = window.prompt(`Enter email address for ${dj.name}:`)?.trim() || '';
-                          }
-                          if (!targetEmail.includes('@')) {
-                            setFeedbackNotice({ type: 'error', msg: 'Valid DJ email is required to send approval.' });
-                            return;
-                          }
+                          const targetEmail = (dj as { email?: string }).email || '';
                           setApprovingPartnerId(dj.id);
                           try {
                             const res = await fetch('/api/admin/subaccount-approved', {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json' },
                               body: JSON.stringify({
-                                email: targetEmail,
+                                email: targetEmail || undefined,
+                                handle: dj.handle,
                                 name: dj.name,
                                 role: 'dj',
                                 subaccountCode: (dj as { paystackSubaccountCode?: string }).paystackSubaccountCode,
@@ -2130,7 +2124,7 @@ export default function EnterpriseAdminDashboard() {
                             const data = await res.json().catch(() => ({}));
                             if (res.ok) {
                               setApprovedPartnerIds((prev) => ({ ...prev, [dj.id]: true }));
-                              setFeedbackNotice({ type: 'success', msg: `Approval email sent to ${targetEmail}.` });
+                              setFeedbackNotice({ type: 'success', msg: data.message || `Approval email sent to ${dj.name}.` });
                             } else {
                               setFeedbackNotice({ type: 'error', msg: data.error || 'Failed to send approval email.' });
                             }
