@@ -94,8 +94,8 @@ export default function LandingPage() {
                 01 / THE EXPERIENCE
               </p>
               <h2 className="font-[family-name:var(--font-anton)] text-4xl sm:text-6xl lg:text-7xl leading-[0.94] uppercase text-[#11110F]">
-                <span className="block">YOU HEAR IT.</span>
-                <span className="block">YOU CALL IT.</span>
+                <span className="block">YOUR VIBE.</span>
+                <span className="block">YOUR TRACK.</span>
               </h2>
             </div>
             <div className="lg:col-span-6 flex items-end">
