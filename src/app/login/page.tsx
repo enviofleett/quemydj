@@ -1478,14 +1478,6 @@ function LoginFormContent() {
                 <p className="text-[11px] text-emerald-800">
                   Check <span className="font-semibold">{forgotEmail || 'your email'}</span> for instructions to reset your account credentials.
                 </p>
-                <div className="pt-2">
-                  <a
-                    href={`/auth/reset-password?email=${encodeURIComponent(forgotEmail.trim())}`}
-                    className="inline-flex items-center justify-center gap-1.5 w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all"
-                  >
-                    Set New Password Directly <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-                </div>
                 <button
                   type="button"
                   onClick={() => setShowForgotModal(false)}
