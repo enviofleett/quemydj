@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPaystackConfig } from '@/services/paystackService';
+import { sendQueMyDJEmail } from '@/services/emailService';
+import { generateBankSetupEmail } from '@/utils/emailTemplates';
 
 export async function POST(req: Request) {
   try {
@@ -8,6 +10,8 @@ export async function POST(req: Request) {
     const bankCode = String(body.bankCode || '').trim();
     const bankName = String(body.bankName || '').trim();
     const accountName = String(body.accountName || '').trim();
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const role = String(body.role || 'dj').trim();
 
     if (accountNumber.length !== 10 || !bankCode || !accountName) {
       return NextResponse.json(
@@ -90,6 +94,23 @@ export async function POST(req: Request) {
       }
     } catch (subErr) {
       console.warn('[Paystack Subaccount] Optional auto-provision error:', subErr);
+    }
+
+    if (email) {
+      const bankEmail = generateBankSetupEmail({
+        recipientName: accountName,
+        role,
+        bankName: json.data.details?.bank_name || bankName,
+        accountNumber: json.data.details?.account_number || accountNumber,
+        accountName: json.data.details?.account_name || accountName,
+        subaccountCode,
+        recipientCode,
+      });
+      await sendQueMyDJEmail({
+        to: email,
+        subject: bankEmail.subject,
+        html: bankEmail.html,
+      }).catch(() => {});
     }
 
     return NextResponse.json({

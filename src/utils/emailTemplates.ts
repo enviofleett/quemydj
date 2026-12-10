@@ -908,3 +908,51 @@ export function generateGuestWelcomeEmail(params: {
     html,
   };
 }
+
+export function generateBankSetupEmail(params: {
+  recipientName?: string;
+  role: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  subaccountCode?: string;
+  recipientCode?: string;
+}) {
+  const maskedAccount =
+    params.accountNumber.length >= 4
+      ? `•••• ${params.accountNumber.slice(-4)}`
+      : params.accountNumber;
+
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 16px;">
+      <tr>
+        <td style="padding: 18px 20px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #64748b; margin-bottom: 10px;">
+            Payout Bank &amp; Subaccount Details (${params.role.toUpperCase()})
+          </div>
+          <div style="font-size: 13px; color: #0f172a; line-height: 1.7;">
+            <strong>Bank:</strong> ${params.bankName}<br/>
+            <strong>Account Number:</strong> ${maskedAccount}<br/>
+            <strong>Account Name:</strong> ${params.accountName}
+            ${params.subaccountCode ? `<br/><strong>Paystack Subaccount:</strong> <span style="font-family: monospace;">${params.subaccountCode}</span>` : ''}
+          </div>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const html = renderQueMyDJEmailBase({
+    recipientName: params.recipientName || params.accountName,
+    headline: 'Your Payout Bank Account Is Connected',
+    introText: 'Your payout bank details and Paystack subaccount have been created/updated. All future settlements will route to this account.',
+    bodyHtml,
+    ctaText: 'Open QueMyDJ Dashboard',
+    ctaUrl: 'https://www.quemydj.com/login',
+    secondaryNote: 'If you did not authorize this bank account change, please contact QueMyDJ support immediately.',
+  });
+
+  return {
+    subject: 'QueMyDJ — Payout Bank & Subaccount Updated',
+    html,
+  };
+}

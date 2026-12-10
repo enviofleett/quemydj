@@ -2454,6 +2454,7 @@ export default function EnterpriseAdminDashboard() {
                       { id: 'password_reset', name: 'Password Reset Email', desc: 'Sent when an admin or user requests a password reset link.' },
                       { id: 'welcome_dj', name: 'DJ Welcome Email', desc: 'Sent when a new DJ joins and activates their booth.' },
                       { id: 'welcome_guest', name: 'Guest Welcome Email', desc: 'Sent when a new guest signs up on QueMyDJ.' },
+                      { id: 'bank_setup', name: 'Bank & Subaccount Setup Email', desc: 'Sent when a DJ, venue owner, agent, or admin adds or updates their payout bank.' },
                     ].map((tpl) => (
                       <div key={tpl.id} className="p-3.5 rounded-xl border border-zinc-200/90 bg-zinc-50/50 flex flex-col justify-between space-y-3">
                         <div className="space-y-1">
