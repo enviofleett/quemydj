@@ -233,6 +233,7 @@ export default function EnterpriseAdminDashboard() {
 
   // Change Password Modal State
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [defaultTrackPrice, setDefaultTrackPrice] = useState<number>(5000);
   const [usersMenuOpen, setUsersMenuOpen] = useState(false);
   const [djRosterFilter, setDjRosterFilter] = useState<'all' | 'linked' | 'pending'>('all');
   const [djRosterSearch, setDjRosterSearch] = useState('');
@@ -1765,6 +1766,20 @@ export default function EnterpriseAdminDashboard() {
                           max={100}
                           value={defaultSplitForm.platform}
                           onChange={(e) => setDefaultSplitForm({ ...defaultSplitForm, platform: Number(e.target.value) })}
+                          className="w-full text-sm p-2 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-950 font-mono font-bold"
+                        />
+                      </div>
+                      <div className="p-3 rounded-xl bg-white border border-zinc-200/80 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-zinc-600 font-medium">Default Track Rate (₦)</span>
+                          <span className="font-mono font-bold text-emerald-700">₦{defaultTrackPrice.toLocaleString()}</span>
+                        </div>
+                        <input
+                          type="number"
+                          min={500}
+                          step={500}
+                          value={defaultTrackPrice}
+                          onChange={(e) => setDefaultTrackPrice(Math.max(500, Number(e.target.value) || 500))}
                           className="w-full text-sm p-2 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-950 font-mono font-bold"
                         />
                       </div>
