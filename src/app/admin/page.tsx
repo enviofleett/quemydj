@@ -233,6 +233,7 @@ export default function EnterpriseAdminDashboard() {
 
   // Change Password Modal State
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [usersMenuOpen, setUsersMenuOpen] = useState(false);
   const [djRosterFilter, setDjRosterFilter] = useState<'all' | 'linked' | 'pending'>('all');
   const [djRosterSearch, setDjRosterSearch] = useState('');
   const [approvingPartnerId, setApprovingPartnerId] = useState<string | null>(null);
@@ -1013,14 +1014,10 @@ export default function EnterpriseAdminDashboard() {
             </div>
 
             {/* Desktop Navigation (Hidden on small mobile, visible on md+) */}
-            <nav className="hidden md:flex items-center gap-1 overflow-x-auto scrollbar-none">
+            <nav className="hidden md:flex items-center gap-1">
               {[
                 { id: 'treasury', label: 'Treasury & Ledger', icon: LayoutDashboard, visible: currentAdmin?.permissions.treasury ?? true },
                 { id: 'disputes', label: 'Umpire Chamber', icon: ShieldAlert, badge: m.openDisputesCount > 0 ? `${m.openDisputesCount}` : null, visible: currentAdmin?.permissions.disputes ?? true },
-                { id: 'venues', label: 'Venues & Splits', icon: Building2, visible: currentAdmin?.permissions.venues ?? true },
-                { id: 'djs', label: 'DJ Roster & Booths', icon: Headphones, visible: currentAdmin?.permissions.djs ?? true },
-                { id: 'agents', label: 'Field Agents', icon: UserCheck, visible: currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin' || currentAdmin?.role === 'finance_admin' || currentAdmin?.role === 'ops_admin') },
-                { id: 'team', label: 'Admin Team', icon: Users, badge: teamInvitations.length > 0 ? `${teamInvitations.length}` : null, visible: currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin') },
               ].filter(t => t.visible).map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeSection === tab.id;
@@ -1029,7 +1026,10 @@ export default function EnterpriseAdminDashboard() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveSection(tab.id as typeof activeSection)}
+                    onClick={() => {
+                      setUsersMenuOpen(false);
+                      setActiveSection(tab.id as typeof activeSection);
+                    }}
                     className={`h-9 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                       isActive
                         ? 'bg-zinc-100 text-zinc-950 font-bold'
@@ -1046,6 +1046,62 @@ export default function EnterpriseAdminDashboard() {
                   </button>
                 );
               })}
+
+              {/* Users Dropdown (Venues & Splits, DJ Roster & Booths, Field Agents) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setUsersMenuOpen((prev) => !prev)}
+                  className={`h-9 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    activeSection === 'venues' || activeSection === 'djs' || activeSection === 'agents'
+                      ? 'bg-zinc-100 text-zinc-950 font-bold'
+                      : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50'
+                  }`}
+                >
+                  <Users
+                    className={`w-3.5 h-3.5 ${
+                      activeSection === 'venues' || activeSection === 'djs' || activeSection === 'agents'
+                        ? 'text-emerald-600'
+                        : 'text-zinc-400'
+                    }`}
+                  />
+                  <span>Users</span>
+                  <span className="text-[10px] text-zinc-400">▾</span>
+                </button>
+
+                {usersMenuOpen && (
+                  <div className="absolute left-0 mt-1.5 w-52 rounded-xl border border-zinc-200 bg-white shadow-lg py-1.5 z-50">
+                    {[
+                      { id: 'venues', label: 'Venues & Splits', icon: Building2, visible: currentAdmin?.permissions.venues ?? true },
+                      { id: 'djs', label: 'DJ Roster & Booths', icon: Headphones, visible: currentAdmin?.permissions.djs ?? true },
+                      { id: 'agents', label: 'Field Agents', icon: UserCheck, visible: currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin' || currentAdmin?.role === 'finance_admin' || currentAdmin?.role === 'ops_admin') },
+                    ]
+                      .filter((t) => t.visible)
+                      .map((sub) => {
+                        const SubIcon = sub.icon;
+                        const isSubActive = activeSection === sub.id;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveSection(sub.id as typeof activeSection);
+                              setUsersMenuOpen(false);
+                            }}
+                            className={`w-full px-3 py-2 text-left text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                              isSubActive
+                                ? 'bg-zinc-100 text-zinc-950 font-bold'
+                                : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950'
+                            }`}
+                          >
+                            <SubIcon className={`w-3.5 h-3.5 ${isSubActive ? 'text-emerald-600' : 'text-zinc-400'}`} />
+                            <span>{sub.label}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
             </nav>
 
             {/* Right Action Links & User Profile */}
@@ -1070,6 +1126,29 @@ export default function EnterpriseAdminDashboard() {
                   <p className="text-xs font-bold text-zinc-900 leading-tight truncate max-w-[120px]">{currentAdmin?.name || 'Super Admin'}</p>
                   <p className="text-[10px] text-zinc-400 font-mono capitalize">{(currentAdmin?.role || 'super_admin').replace('_', ' ')}</p>
                 </div>
+                {(currentAdmin?.permissions.manageAdmins ?? (currentAdmin?.role === 'super_admin')) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsersMenuOpen(false);
+                      setActiveSection('team');
+                    }}
+                    title="Admin Team"
+                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer flex-shrink-0 ${
+                      activeSection === 'team'
+                        ? 'bg-zinc-950 text-white'
+                        : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
+                    }`}
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Team</span>
+                    {teamInvitations.length > 0 && (
+                      <span className="text-[10px] font-mono px-1 rounded-full bg-emerald-500 text-white font-bold">
+                        {teamInvitations.length}
+                      </span>
+                    )}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
