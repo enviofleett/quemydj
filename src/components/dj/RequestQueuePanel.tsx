@@ -97,7 +97,8 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
   onPlayBridgeTrack,
   onPauseBridgeTrack,
 }) => {
-  const { requests, updateRequestStatus, processRefund } = useCueApp();
+  const { currentDj, requests, updateRequestStatus, processRefund } = useCueApp();
+  const hasPayoutBank = Boolean(currentDj?.paystackRecipientCode);
   const [filterTab, setFilterTab] = useState<'active' | 'completed' | 'all'>('active');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -353,15 +354,17 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
                           {isAwaitingOrNew && (
                             <button
                               type="button"
-                              disabled={!isFirstPending}
+                              disabled={!isFirstPending || !hasPayoutBank}
                               title={
-                                isFirstPending
+                                !hasPayoutBank
+                                  ? 'Link your payout bank account in Wallet & Payouts before accepting requests'
+                                  : isFirstPending
                                   ? 'Accept request'
                                   : 'Handle earlier pending request first (1st come, 1st served)'
                               }
                               onClick={() => updateRequestStatus(req.id, 'accepted')}
                               className={`h-7 px-3 rounded-lg text-[12px] font-medium transition-opacity flex items-center gap-1 whitespace-nowrap ${
-                                isFirstPending
+                                isFirstPending && hasPayoutBank
                                   ? 'bg-[var(--dj-text-primary)] text-[var(--dj-bg-header)] hover:opacity-90 cursor-pointer'
                                   : 'bg-[var(--dj-bg-control)] text-[var(--dj-text-muted)] border border-[var(--dj-border)] opacity-60 cursor-not-allowed'
                               }`}

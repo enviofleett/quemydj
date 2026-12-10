@@ -36,13 +36,20 @@ export async function POST(req: NextRequest) {
 
     const cleanEmail = resolvedEmail;
 
+    if (!resetToken && !currentPassword) {
+      return NextResponse.json(
+        { error: 'Current password or valid reset token is required.' },
+        { status: 401 }
+      );
+    }
+
     // 1. If changing an admin password
     if (resolvedUserType === 'admin') {
       const result = await changeAdminPassword({
         email: cleanEmail,
         currentPassword,
         newPassword,
-        requireOldPassword: Boolean(currentPassword) && !resetToken,
+        requireOldPassword: !resetToken,
       });
 
       if (!result.success) {

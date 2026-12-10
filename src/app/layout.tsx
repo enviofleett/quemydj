@@ -4,8 +4,39 @@ import { CueAppProvider } from '@/context/CueAppContext';
 import { MainShell } from '@/components/layout/MainShell';
 
 export const metadata: Metadata = {
-  title: 'QueMyDJ — Powered by Zenbeatz | Live DJ Console & Venue Requests',
-  description: 'QueMyDJ is powered by Zenbeatz — Pro DJ Console & Live Venue Song Request Network.',
+  title: 'QueMyDJ — Powered by Zenbeatz | Influence the DJ Playlist Live',
+  description:
+    'QueMyDJ connects guests at clubs, lounges, and social events directly to the DJ booth to request tracks, influence the live playlist, and shape the night.',
+  keywords: [
+    'QueMyDJ',
+    'Zenbeatz',
+    'live DJ requests',
+    'club playlist',
+    'nightlife',
+    'DJ booth',
+    'song requests',
+  ],
+  openGraph: {
+    title: 'QueMyDJ — Powered by Zenbeatz | Influence the DJ Playlist Live',
+    description:
+      'Connect to the DJ booth at clubs, lounges, and social events. Request tracks, influence the live playlist, and shape the night.',
+    type: 'website',
+    siteName: 'QueMyDJ',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'QueMyDJ — Powered by Zenbeatz | Influence the DJ Playlist Live',
+    description:
+      'Connect to the DJ booth at clubs, lounges, and social events. Request tracks, influence the live playlist, and shape the night.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,

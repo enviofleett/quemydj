@@ -15,6 +15,9 @@ import {
  * 5. Recurring platform commission cuts are continuously credited to the agent's wallet
  */
 export async function POST(req: NextRequest) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
   try {
     const body = await req.json();
     const { agentId = 'agent-001', djId, grossAmount = 60000, platformCommission = 6000 } = body;

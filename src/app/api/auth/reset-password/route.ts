@@ -141,13 +141,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    console.log(`[PasswordReset] Password reset email generated for ${cleanEmail} (Delivery mode: ${delivery.mode}): ${resetLink}`);
-
     return NextResponse.json({
       success: true,
-      message: 'Password reset link generated and sent.',
-      resetLink,
-      delivery,
+      message: 'If an account exists for that email, a password reset link has been sent.',
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to process password reset';
