@@ -8,6 +8,7 @@ import {
 } from '@/services/serverDataStore';
 import { getPaystackConfig } from '@/services/paystackService';
 import { getPlatformDefaultCommissionSplit } from '@/services/financeService';
+import { getSupabaseServiceClient } from '@/services/supabaseClient';
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,6 +27,35 @@ export async function GET(request: NextRequest) {
     const verifiedRequests = requests.filter(
       (r) => r.paymentVerifiedServerSide || r.paidVia === 'Paystack' || r.status !== 'declined'
     );
+
+    // Enrich DJs with email, phone, and totalRevenue
+    let authUsers: Array<{ id: string; email?: string; phone?: string; user_metadata?: Record<string, unknown> }> = [];
+    const sb = getSupabaseServiceClient();
+    if (sb) {
+      try {
+        const { data: listData } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        if (listData?.users) authUsers = listData.users;
+      } catch {}
+    }
+
+    const enrichedDjs = djs.map((dj) => {
+      const cleanHandle = (dj.handle || '').replace(/^@+/, '').toLowerCase();
+      const matched = authUsers.find(
+        (u) =>
+          u.id === dj.id ||
+          (cleanHandle && String(u.user_metadata?.handle || '').replace(/^@+/, '').toLowerCase() === cleanHandle) ||
+          String(u.user_metadata?.name || '').toLowerCase() === dj.name.toLowerCase()
+      );
+      const djRevenue = verifiedRequests
+        .filter((r) => r.djId === dj.id)
+        .reduce((sum, r) => sum + Number(r.total || 0), 0);
+      return {
+        ...dj,
+        email: (dj as { email?: string }).email || matched?.email || undefined,
+        phone: (dj as { phone?: string }).phone || matched?.phone || (matched?.user_metadata?.phone as string | undefined) || undefined,
+        totalRevenue: djRevenue,
+      };
+    });
 
     const totalGrossRevenue = verifiedRequests.reduce(
       (sum, r) => sum + Number(r.total || 0),
@@ -70,7 +100,7 @@ export async function GET(request: NextRequest) {
         openDisputesCount: openDisputes.length,
         totalDisputesCount: disputes.length,
       },
-      djs: djs.map((d) => ({
+      djs: enrichedDjs.map((d) => ({
         id: d.id,
         name: d.name,
         handle: d.handle,
