@@ -214,9 +214,9 @@ export default function MyRequestsPage() {
                     <button
                       type="button"
                       onClick={() => provideRequestFeedback(req.id, 'played_confirmed')}
-                      className="h-7 px-2.5 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100 text-[12px] font-medium inline-flex items-center gap-1 transition-colors flex-shrink-0"
+                      className="h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-all flex-shrink-0 cursor-pointer"
                     >
-                      <ThumbsUp className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <ThumbsUp className="w-3.5 h-3.5 text-white" />
                       <span>Confirm Heard</span>
                     </button>
                   )}

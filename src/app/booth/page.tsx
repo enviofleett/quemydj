@@ -797,9 +797,9 @@ export default function MobileSocialHomePage() {
                         <button
                           type="button"
                           onClick={() => provideRequestFeedback(req.id, 'played_confirmed')}
-                          className="h-6 px-2 rounded-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 text-zinc-900 dark:text-zinc-100 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors active:scale-95 cursor-pointer"
+                          className="h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold inline-flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer"
                         >
-                          <ThumbsUp className="w-3 h-3 text-emerald-600" />
+                          <ThumbsUp className="w-3.5 h-3.5 text-white" />
                           <span>Confirm Heard</span>
                         </button>
                       )}
