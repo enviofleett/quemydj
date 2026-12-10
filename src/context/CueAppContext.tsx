@@ -678,6 +678,13 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
       }
       return req;
     });
+    if (feedback === 'played_confirmed') {
+      fetch('/api/escrow/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId }),
+      }).catch(() => {});
+    }
     saveRequests(next);
     // Sync status change to Supabase Realtime channel + REST API
     updateSongRequestStatusInDb(requestId, newStatus, reason).catch(() => {});
@@ -704,6 +711,13 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
       }
       return req;
     });
+    if (feedback === 'played_confirmed') {
+      fetch('/api/escrow/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId }),
+      }).catch(() => {});
+    }
     saveRequests(next);
     // Sync status change to Supabase Realtime channel + REST API
     updateSongRequestStatusInDb(requestId, 'refunded', reason).catch(() => {});
@@ -735,6 +749,13 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
       }
       return req;
     });
+    if (feedback === 'played_confirmed') {
+      fetch('/api/escrow/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId }),
+      }).catch(() => {});
+    }
     saveRequests(next);
     if (typeof window !== 'undefined') {
       fetch(`/api/requests/${encodeURIComponent(requestId)}`, {
