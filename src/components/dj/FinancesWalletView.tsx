@@ -413,19 +413,17 @@ export const FinancesWalletView: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={isProcessingPayout || (Boolean(savedBank) && netEarnings <= 0)}
-            onClick={handleInstantPayout}
-            className="h-10 px-4 rounded-xl bg-[var(--dj-text-primary)] text-[var(--dj-bg-header)] hover:opacity-90 disabled:opacity-40 font-medium text-[13px] whitespace-nowrap flex items-center justify-center gap-2 transition-opacity cursor-pointer shrink-0"
-          >
-            {!savedBank && (
-              <>
-                <Plus className="w-4 h-4" />
-                <span>Add bank account</span>
-              </>
-            )}
-          </button>
+          {!savedBank && (
+            <button
+              type="button"
+              disabled={isProcessingPayout}
+              onClick={handleInstantPayout}
+              className="h-10 px-4 rounded-xl bg-[var(--dj-text-primary)] text-[var(--dj-bg-header)] hover:opacity-90 disabled:opacity-40 font-medium text-[13px] whitespace-nowrap flex items-center justify-center gap-2 transition-opacity cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add bank account</span>
+            </button>
+          )}
         </div>
 
         {/* Status / Error Banner */}
