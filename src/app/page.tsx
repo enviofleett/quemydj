@@ -22,10 +22,10 @@ export default function LandingPage() {
                   INFLUENCE THE DJ&apos;S PLAYLIST LIVE
                 </p>
 
-                <h1 className="font-[family-name:var(--font-anton)] text-[2.75rem] sm:text-[4.25rem] xl:text-[5.25rem] leading-[0.94] tracking-[-0.01em] uppercase text-[#11110F] mb-6 sm:mb-8">
+                <h1 className="font-[family-name:var(--font-anton)] text-[clamp(2rem,9.5vw,5.25rem)] leading-[0.94] tracking-[-0.01em] uppercase text-[#11110F] mb-6 sm:mb-8">
                   <span className="block">THE NIGHT</span>
                   <span className="block">IS YOURS.</span>
-                  <span className="inline-block bg-[#C7F464] text-[#11110F] px-3 sm:px-4 py-0.5 mt-1.5 whitespace-nowrap">
+                  <span className="inline-block max-w-full bg-[#C7F464] text-[#11110F] px-2.5 sm:px-4 py-0.5 mt-1.5 sm:whitespace-nowrap">
                     SHAPE THE PLAYLIST.
                   </span>
                 </h1>
@@ -235,7 +235,7 @@ export default function LandingPage() {
                 <li>— Session QR booth pass &amp; earnings wallet</li>
               </ul>
               <Link
-                href="/dj/workstation"
+                href="/login?role=dj&redirect=/dj/workstation"
                 className="inline-flex items-center gap-2.5 px-7 py-4 bg-[#11110F] text-[#F4F1EA] hover:bg-[#C7F464] hover:text-[#11110F] border border-[#11110F] font-[family-name:var(--font-dm-mono)] text-xs sm:text-sm uppercase tracking-[0.14em] font-medium transition-colors"
               >
                 <span>EXPLORE THE DJ EXPERIENCE.</span>
