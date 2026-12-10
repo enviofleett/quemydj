@@ -14,18 +14,18 @@ export default function LandingPage() {
       <main className="flex-1">
         {/* SECTION B — HERO */}
         <section className="max-w-[1400px] mx-auto px-5 sm:px-8 lg:px-12 pt-8 pb-14 sm:pt-12 sm:pb-20 lg:pt-14 lg:pb-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left Side: Editorial Copy & CTAs */}
-            <div className="lg:col-span-7 flex flex-col justify-between py-2 lg:py-4">
+            <div className="lg:col-span-6 flex flex-col justify-between py-2 lg:py-4">
               <div>
                 <p className="font-[family-name:var(--font-dm-mono)] text-[11px] sm:text-xs uppercase tracking-[0.2em] text-[#77766E] mb-5 sm:mb-6">
                   INFLUENCE THE DJ&apos;S PLAYLIST LIVE
                 </p>
 
-                <h1 className="font-[family-name:var(--font-anton)] text-[3.5rem] sm:text-[5.25rem] xl:text-[6.75rem] leading-[0.92] tracking-[-0.01em] uppercase text-[#11110F] mb-6 sm:mb-8">
+                <h1 className="font-[family-name:var(--font-anton)] text-[2.75rem] sm:text-[4.25rem] xl:text-[5.25rem] leading-[0.94] tracking-[-0.01em] uppercase text-[#11110F] mb-6 sm:mb-8">
                   <span className="block">THE NIGHT</span>
                   <span className="block">IS YOURS.</span>
-                  <span className="inline-block bg-[#C7F464] text-[#11110F] px-3 sm:px-4 py-1 mt-1.5 border border-[#11110F]">
+                  <span className="inline-block bg-[#C7F464] text-[#11110F] px-3 sm:px-4 py-0.5 mt-1.5 whitespace-nowrap">
                     SHAPE THE PLAYLIST.
                   </span>
                 </h1>
@@ -73,19 +73,12 @@ export default function LandingPage() {
             </div>
 
             {/* Right Side: Immersive DJ Nightclub Photography */}
-            <div className="lg:col-span-5 relative min-h-[380px] sm:min-h-[480px] lg:min-h-[580px] bg-[#11110F] border border-[#11110F] overflow-hidden group">
+            <div className="lg:col-span-6 relative aspect-square w-full bg-[#11110F] border border-[#11110F] overflow-hidden group">
               <img
                 src="https://images.unsplash.com/photo-1470225620780-dba8ba36b745?q=85&w=1400&auto=format&fit=crop"
                 alt="DJ performing live in a nightclub booth"
                 className="absolute inset-0 w-full h-full object-cover object-center grayscale-[15%] contrast-[1.06] group-hover:scale-[1.02] transition-transform duration-700"
               />
-              {/* Acid-lime editorial stamp */}
-              <div className="absolute top-4 left-4 sm:top-6 sm:left-6 bg-[#C7F464] text-[#11110F] border border-[#11110F] px-3 py-1.5 font-[family-name:var(--font-dm-mono)] text-[10px] sm:text-xs uppercase tracking-[0.16em] font-medium">
-                LIVE BOOTH // DIRECT LINE
-              </div>
-              <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 bg-[#11110F]/90 text-[#F4F1EA] px-3.5 py-2 font-[family-name:var(--font-dm-mono)] text-[10px] uppercase tracking-[0.16em]">
-                SOUNDTRACK BY THE CROWD
-              </div>
             </div>
           </div>
         </section>
