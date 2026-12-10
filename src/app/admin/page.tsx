@@ -233,6 +233,10 @@ export default function EnterpriseAdminDashboard() {
 
   // Change Password Modal State
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [djRosterFilter, setDjRosterFilter] = useState<'all' | 'linked' | 'pending'>('all');
+  const [djRosterSearch, setDjRosterSearch] = useState('');
+  const [approvingPartnerId, setApprovingPartnerId] = useState<string | null>(null);
+  const [approvedPartnerIds, setApprovedPartnerIds] = useState<Record<string, boolean>>({});
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [confirmNewPwd, setConfirmNewPwd] = useState('');
@@ -1880,16 +1884,44 @@ export default function EnterpriseAdminDashboard() {
             {/* TAB: DJ ROSTER */}
             {activeSection === 'djs' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
                   <div>
                     <h2 className="text-base font-bold text-zinc-950 tracking-tight">Resident DJ Roster &amp; Payout Rails</h2>
                     <p className="text-xs text-zinc-500">
                       Live duty statuses, active venues, base prices, and Paystack recipient codes.
                     </p>
                   </div>
-                  <span className="text-xs font-mono text-zinc-500">
-                    {adminData?.djs.length} Registered DJ{adminData?.djs.length === 1 ? '' : 's'}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={djRosterSearch}
+                      onChange={(e) => setDjRosterSearch(e.target.value)}
+                      placeholder="Filter DJs..."
+                      className="h-8 px-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-400"
+                    />
+                    <div className="inline-flex items-center p-0.5 rounded-lg bg-zinc-100 border border-zinc-200 text-[11px] font-medium">
+                      {(
+                        [
+                          { id: 'all', label: 'All' },
+                          { id: 'linked', label: 'Has Payout Rail' },
+                          { id: 'pending', label: 'Pending Link' },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setDjRosterFilter(f.id)}
+                          className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                            djRosterFilter === f.id
+                              ? 'bg-white text-zinc-950 shadow-2xs font-semibold'
+                              : 'text-zinc-500 hover:text-zinc-900'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 {!adminData?.djs.length ? (
@@ -1898,7 +1930,17 @@ export default function EnterpriseAdminDashboard() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {adminData.djs.map((dj) => (
+                    {adminData.djs
+                      .filter((dj) => {
+                        if (djRosterFilter === 'linked' && !dj.paystackRecipientCode) return false;
+                        if (djRosterFilter === 'pending' && dj.paystackRecipientCode) return false;
+                        const q = djRosterSearch.trim().toLowerCase();
+                        if (q && !dj.name.toLowerCase().includes(q) && !(dj.handle || '').toLowerCase().includes(q)) {
+                          return false;
+                        }
+                        return true;
+                      })
+                      .map((dj) => (
                     <div
                       key={dj.id}
                       className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 shadow-xs"
@@ -1933,6 +1975,40 @@ export default function EnterpriseAdminDashboard() {
                           </span>
                         </div>
                       </div>
+
+                      <button
+                        type="button"
+                        disabled={!dj.paystackRecipientCode || approvingPartnerId === dj.id || approvedPartnerIds[dj.id]}
+                        onClick={async () => {
+                          const targetEmail = (dj as { email?: string }).email || dj.id;
+                          setApprovingPartnerId(dj.id);
+                          try {
+                            const res = await fetch('/api/admin/subaccount-approved', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                email: targetEmail,
+                                name: dj.name,
+                                role: 'dj',
+                                subaccountCode: (dj as { paystackSubaccountCode?: string }).paystackSubaccountCode,
+                              }),
+                            });
+                            if (res.ok) {
+                              setApprovedPartnerIds((prev) => ({ ...prev, [dj.id]: true }));
+                              setFeedbackNotice({ type: 'success', msg: `Approval email sent to ${dj.name}.` });
+                            }
+                          } finally {
+                            setApprovingPartnerId(null);
+                          }
+                        }}
+                        className="w-full h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-100 disabled:text-zinc-400 text-white text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        {approvedPartnerIds[dj.id]
+                          ? 'Approved & Notified'
+                          : approvingPartnerId === dj.id
+                          ? 'Sending...'
+                          : 'Approve & Notify DJ'}
+                      </button>
                     </div>
                   ))}
                   </div>
