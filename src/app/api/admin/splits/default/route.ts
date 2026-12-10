@@ -76,17 +76,18 @@ export async function POST(req: NextRequest) {
 
     const supabase = getSupabaseServiceClient();
     if (supabase) {
-      await supabase
-        .from('platform_settings')
-        .upsert(
-          {
-            key: 'default_split',
-            value: persistedPayload,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'key' }
-        )
-        .catch(() => {});
+      try {
+        await supabase
+          .from('platform_settings')
+          .upsert(
+            {
+              key: 'default_split',
+              value: persistedPayload,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'key' }
+          );
+      } catch {}
     }
 
     return NextResponse.json({
