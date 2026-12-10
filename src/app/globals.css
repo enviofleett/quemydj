@@ -2,8 +2,31 @@
 @variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, .dark, .dark *));
 
 @theme {
-  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-anton: "Anton", Impact, sans-serif;
+  --font-space: "Space Grotesk", "DM Sans", sans-serif;
+  --font-dm-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-dm-mono: "DM Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@keyframes editorial-ticker {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-editorial-ticker {
+  display: flex;
+  width: max-content;
+  animation: editorial-ticker 32s linear infinite;
+}
+
+.animate-editorial-ticker:hover {
+  animation-play-state: paused;
 }
 
 body {

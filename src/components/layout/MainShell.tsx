@@ -16,7 +16,7 @@ export const MainShell: React.FC<{ children: React.ReactNode }> = ({ children })
 
   if (isLandingPage) {
     return (
-      <div className="w-full min-h-[100dvh] flex flex-col relative bg-[#fafafa] text-zinc-900 font-sans">
+      <div className="w-full min-h-[100dvh] flex flex-col relative bg-[#F4F1EA] text-[#11110F] font-[family-name:var(--font-dm-sans)]">
         {children}
       </div>
     );
