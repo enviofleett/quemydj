@@ -2014,7 +2014,14 @@ export default function EnterpriseAdminDashboard() {
                         type="button"
                         disabled={!dj.paystackRecipientCode || approvingPartnerId === dj.id || approvedPartnerIds[dj.id]}
                         onClick={async () => {
-                          const targetEmail = (dj as { email?: string }).email || dj.id;
+                          let targetEmail = (dj as { email?: string }).email || '';
+                          if (!targetEmail.includes('@')) {
+                            targetEmail = window.prompt(`Enter email address for ${dj.name}:`)?.trim() || '';
+                          }
+                          if (!targetEmail.includes('@')) {
+                            setFeedbackNotice({ type: 'error', msg: 'Valid DJ email is required to send approval.' });
+                            return;
+                          }
                           setApprovingPartnerId(dj.id);
                           try {
                             const res = await fetch('/api/admin/subaccount-approved', {
@@ -2027,9 +2034,12 @@ export default function EnterpriseAdminDashboard() {
                                 subaccountCode: (dj as { paystackSubaccountCode?: string }).paystackSubaccountCode,
                               }),
                             });
+                            const data = await res.json().catch(() => ({}));
                             if (res.ok) {
                               setApprovedPartnerIds((prev) => ({ ...prev, [dj.id]: true }));
-                              setFeedbackNotice({ type: 'success', msg: `Approval email sent to ${dj.name}.` });
+                              setFeedbackNotice({ type: 'success', msg: `Approval email sent to ${targetEmail}.` });
+                            } else {
+                              setFeedbackNotice({ type: 'error', msg: data.error || 'Failed to send approval email.' });
                             }
                           } finally {
                             setApprovingPartnerId(null);
