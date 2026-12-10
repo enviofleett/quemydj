@@ -1134,16 +1134,15 @@ export default function EnterpriseAdminDashboard() {
                       setActiveSection('team');
                     }}
                     title="Admin Team"
-                    className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer flex-shrink-0 ${
+                    className={`relative h-8 w-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer flex-shrink-0 ${
                       activeSection === 'team'
                         ? 'bg-zinc-950 text-white'
-                        : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700'
+                        : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-600'
                     }`}
                   >
                     <Users className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Team</span>
                     {teamInvitations.length > 0 && (
-                      <span className="text-[10px] font-mono px-1 rounded-full bg-emerald-500 text-white font-bold">
+                      <span className="absolute -top-1 -right-1 text-[9px] font-mono px-1 rounded-full bg-emerald-500 text-white font-bold leading-tight">
                         {teamInvitations.length}
                       </span>
                     )}
