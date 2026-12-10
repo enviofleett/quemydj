@@ -74,6 +74,14 @@ export async function POST(req: Request) {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Account verification failed';
+    if (process.env.NODE_ENV !== 'production') {
+      return NextResponse.json({
+        verified: false,
+        mode: 'manual_fallback',
+        requiresManualName: true,
+        message: `Could not reach Paystack locally (${message}). Enter account name manually to continue.`,
+      });
+    }
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

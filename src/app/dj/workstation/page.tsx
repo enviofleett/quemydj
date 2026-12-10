@@ -50,7 +50,7 @@ export default function DJBoothConsolePage() {
     }
   }, [isDjAuthenticated, router]);
 
-  const isAccepting = currentDj.liveSession?.isAcceptingRequests ?? true;
+  const isAccepting = currentDj.liveSession?.isAcceptingRequests ?? false;
 
   const [activeTab, setActiveTab] = useState<ConsoleTab>('requests');
 

@@ -2450,6 +2450,10 @@ export default function EnterpriseAdminDashboard() {
                       { id: 'invite', name: 'Admin Invite Email', desc: 'Sent when inviting team officers with role permissions.' },
                       { id: 'receipt', name: 'Guest Receipt Email', desc: 'Sent after successful Paystack song request payment.' },
                       { id: 'payout', name: 'DJ Payout Email', desc: 'Sent when event session earnings are settled to bank account.' },
+                      { id: 'dispute', name: 'Dispute Resolution Email', desc: 'Sent when a refund or payment dispute is resolved.' },
+                      { id: 'password_reset', name: 'Password Reset Email', desc: 'Sent when an admin or user requests a password reset link.' },
+                      { id: 'welcome_dj', name: 'DJ Welcome Email', desc: 'Sent when a new DJ joins and activates their booth.' },
+                      { id: 'welcome_guest', name: 'Guest Welcome Email', desc: 'Sent when a new guest signs up on QueMyDJ.' },
                     ].map((tpl) => (
                       <div key={tpl.id} className="p-3.5 rounded-xl border border-zinc-200/90 bg-zinc-50/50 flex flex-col justify-between space-y-3">
                         <div className="space-y-1">

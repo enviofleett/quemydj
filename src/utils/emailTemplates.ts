@@ -366,9 +366,6 @@ export function renderQueMyDJEmailBase(opts: EmailLayoutOptions): string {
                       </tr>
                     </table>
                   </td>
-                  <td align="right" style="vertical-align: middle; font-size: 11px; font-family: monospace; color: #71717a; text-transform: uppercase; letter-spacing: 0.5px;">
-                    Official Notification
-                  </td>
                 </tr>
               </table>
             </td>

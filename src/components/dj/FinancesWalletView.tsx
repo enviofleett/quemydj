@@ -487,9 +487,6 @@ export const FinancesWalletView: React.FC = () => {
           <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--dj-text-primary)]">
             Recent Activity
           </h2>
-          <span className="text-[11.5px] text-[var(--dj-text-muted)]">
-            Verified via Paystack
-          </span>
         </div>
 
         <div className="divide-y divide-[var(--dj-border-subtle)] max-h-[380px] overflow-y-auto">
@@ -753,7 +750,7 @@ export const FinancesWalletView: React.FC = () => {
                 />
                 {requiresManualName && (
                   <p className="text-[11px] text-[var(--dj-text-muted)]">
-                    Running in test mode (add <code className="font-mono">PAYSTACK_SECRET_KEY</code> for automatic NIBSS verification).
+                    Enter account holder name manually to continue.
                   </p>
                 )}
               </div>
