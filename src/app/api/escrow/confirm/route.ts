@@ -65,12 +65,47 @@ export async function POST(req: NextRequest) {
     const splitRule = venue?.commissionSplit || getPlatformDefaultCommissionSplit();
     const splitBreakdown = calculateCommissionSplit(songReq.total, splitRule, 0);
 
+    // Auto-lookup onboarding agent & rev-share % for this DJ
+    let agentRecipientCode: string | undefined;
+    let agentPercentage: number | undefined;
+    try {
+      const { getSupabaseServiceClient } = await import('@/services/supabaseClient');
+      const sb = getSupabaseServiceClient();
+      if (sb && dj?.id) {
+        const { data: refRow } = await sb
+          .from('dj_referrals')
+          .select('agent_id')
+          .eq('dj_id', dj.id)
+          .maybeSingle();
+        if (refRow?.agent_id) {
+          const { data: agentRow } = await sb
+            .from('onboarding_agents')
+            .select('bank_details')
+            .eq('id', refRow.agent_id)
+            .maybeSingle();
+          const rc = (agentRow?.bank_details as { recipientCode?: string } | null)?.recipientCode;
+          if (rc) {
+            agentRecipientCode = rc;
+            const { data: policyRow } = await sb
+              .from('platform_settings')
+              .select('value')
+              .eq('key', 'referral_policy')
+              .maybeSingle();
+            const revShare = (policyRow?.value as { defaultRevSharePercent?: number } | null)?.defaultRevSharePercent;
+            agentPercentage = typeof revShare === 'number' ? revShare : 20;
+          }
+        }
+      }
+    } catch {}
+
     const release = await releaseEscrowForRequest({
       requestId: songReq.id,
       splitBreakdown,
       recipients: {
         djRecipientCode: dj?.paystackRecipientCode,
         adminRecipientCode: process.env.PAYSTACK_ADMIN_RECIPIENT_CODE,
+        agentRecipientCode,
+        agentPercentage,
       },
     });
 
