@@ -419,20 +419,10 @@ export const FinancesWalletView: React.FC = () => {
             onClick={handleInstantPayout}
             className="h-10 px-4 rounded-xl bg-[var(--dj-text-primary)] text-[var(--dj-bg-header)] hover:opacity-90 disabled:opacity-40 font-medium text-[13px] whitespace-nowrap flex items-center justify-center gap-2 transition-opacity cursor-pointer shrink-0"
           >
-            {isProcessingPayout ? (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Transferring...</span>
-              </>
-            ) : !savedBank ? (
+            {!savedBank && (
               <>
                 <Plus className="w-4 h-4" />
                 <span>Add bank account</span>
-              </>
-            ) : (
-              <>
-                <span>Withdraw to bank</span>
-                <ArrowUpRight className="w-4 h-4" />
               </>
             )}
           </button>
