@@ -1753,6 +1753,40 @@ export default function EnterpriseAdminDashboard() {
                               <p className="text-xs text-zinc-500 truncate pl-9">
                                 {venue.city} • <span className="font-mono text-[11px] text-zinc-400">{venue.ownerEmail}</span>
                               </p>
+                              <div className="pl-9 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={!venue.ownerEmail || approvingPartnerId === venue.id || approvedPartnerIds[venue.id]}
+                                  onClick={async () => {
+                                    setApprovingPartnerId(venue.id);
+                                    try {
+                                      const res = await fetch('/api/admin/subaccount-approved', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                          email: venue.ownerEmail,
+                                          name: venue.name,
+                                          role: 'venue',
+                                          subaccountCode: venue.paystackSubaccountCode,
+                                        }),
+                                      });
+                                      if (res.ok) {
+                                        setApprovedPartnerIds((prev) => ({ ...prev, [venue.id]: true }));
+                                        setFeedbackNotice({ type: 'success', msg: `Approval email sent to ${venue.name}.` });
+                                      }
+                                    } finally {
+                                      setApprovingPartnerId(null);
+                                    }
+                                  }}
+                                  className="h-6 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-100 disabled:text-zinc-400 text-white text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                                >
+                                  {approvedPartnerIds[venue.id]
+                                    ? 'Approved & Notified'
+                                    : approvingPartnerId === venue.id
+                                    ? 'Sending...'
+                                    : 'Approve & Notify'}
+                                </button>
+                              </div>
                             </div>
 
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-bold flex-shrink-0">
@@ -2249,6 +2283,37 @@ export default function EnterpriseAdminDashboard() {
 
                               <td className="py-3.5 px-4 text-right">
                                 <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={!agent.email || !agent.bankDetails?.accountNumber || approvingPartnerId === agent.id || approvedPartnerIds[agent.id]}
+                                    onClick={async () => {
+                                      setApprovingPartnerId(agent.id);
+                                      try {
+                                        const res = await fetch('/api/admin/subaccount-approved', {
+                                          method: 'POST',
+                                          headers: { 'Content-Type': 'application/json' },
+                                          body: JSON.stringify({
+                                            email: agent.email,
+                                            name: agent.fullName,
+                                            role: 'agent',
+                                          }),
+                                        });
+                                        if (res.ok) {
+                                          setApprovedPartnerIds((prev) => ({ ...prev, [agent.id]: true }));
+                                          setFeedbackNotice({ type: 'success', msg: `Approval email sent to ${agent.fullName}.` });
+                                        }
+                                      } finally {
+                                        setApprovingPartnerId(null);
+                                      }
+                                    }}
+                                    className="h-7 px-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 disabled:bg-zinc-100 disabled:text-zinc-400 text-white text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed"
+                                  >
+                                    {approvedPartnerIds[agent.id]
+                                      ? 'Approved'
+                                      : approvingPartnerId === agent.id
+                                      ? 'Sending...'
+                                      : 'Approve & Notify'}
+                                  </button>
                                   <button
                                     type="button"
                                     disabled={agent.availablePayoutBalance <= 0 || agentActionLoadingId === agent.id}
