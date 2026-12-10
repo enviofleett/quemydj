@@ -56,8 +56,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status }) => {
     },
     played: {
       label: 'Played',
-      classes: 'bg-zinc-800 text-zinc-400',
-      dotColor: 'bg-zinc-500',
+      classes: 'bg-zinc-800 text-yellow-400',
+      dotColor: 'bg-yellow-400',
     },
     declined: {
       label: 'Declined',
