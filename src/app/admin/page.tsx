@@ -2053,6 +2053,69 @@ export default function EnterpriseAdminDashboard() {
                           ? 'Sending...'
                           : 'Approve & Notify DJ'}
                       </button>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const action = dj.isAcceptingRequests ? 'suspend' : 'unsuspend';
+                            const res = await fetch('/api/admin/users', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                action,
+                                id: dj.id,
+                                email: (dj as { email?: string }).email,
+                                role: 'dj',
+                              }),
+                            });
+                            if (res.ok) {
+                              setAdminData((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      djs: prev.djs.map((d) =>
+                                        d.id === dj.id ? { ...d, isAcceptingRequests: action === 'unsuspend' } : d
+                                      ),
+                                    }
+                                  : prev
+                              );
+                              setFeedbackNotice({
+                                type: 'success',
+                                msg: `${dj.name} ${action === 'suspend' ? 'suspended' : 'reactivated'}.`,
+                              });
+                            }
+                          }}
+                          className="h-7 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          {dj.isAcceptingRequests ? 'Suspend' : 'Unsuspend'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Delete ${dj.name}? This cannot be undone.`)) return;
+                            const res = await fetch('/api/admin/users', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                action: 'delete',
+                                id: dj.id,
+                                email: (dj as { email?: string }).email,
+                                role: 'dj',
+                              }),
+                            });
+                            if (res.ok) {
+                              setAdminData((prev) =>
+                                prev ? { ...prev, djs: prev.djs.filter((d) => d.id !== dj.id) } : prev
+                              );
+                              setFeedbackNotice({ type: 'success', msg: `${dj.name} deleted.` });
+                            }
+                          }}
+                          className="h-7 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   ))}
                   </div>
