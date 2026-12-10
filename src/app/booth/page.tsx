@@ -325,11 +325,7 @@ export default function MobileSocialHomePage() {
             confetti({ particleCount: 50, spread: 60, origin: { y: 0.65 } });
           } catch {}
           window.history.replaceState({}, '', window.location.pathname);
-          setTimeout(() => {
-            setPaymentSuccess(false);
-            const reqEl = document.getElementById('your-requests-section');
-            if (reqEl) reqEl.scrollIntoView({ behavior: 'smooth' });
-          }, 1800);
+          window.location.replace(window.location.pathname);
         }
       })
       .catch(() => {});
