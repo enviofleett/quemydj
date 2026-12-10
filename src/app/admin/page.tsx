@@ -2072,12 +2072,25 @@ export default function EnterpriseAdminDashboard() {
                       key={dj.id}
                       className="rounded-2xl border border-zinc-200 bg-white p-5 space-y-3 shadow-xs"
                     >
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h3 className="font-bold text-zinc-950 text-sm">{dj.name}</h3>
-                          <p className="text-xs text-zinc-500">@{dj.handle?.replace(/^@+/, '')}</p>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {dj.avatar ? (
+                            <img
+                              src={dj.avatar}
+                              alt={dj.name}
+                              className="w-10 h-10 rounded-full object-cover border border-zinc-200 flex-shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-zinc-900 text-white text-xs font-bold flex items-center justify-center flex-shrink-0">
+                              {dj.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-zinc-950 text-sm truncate">{dj.name}</h3>
+                            <p className="text-xs text-zinc-500 truncate">@{dj.handle?.replace(/^@+/, '')}</p>
+                          </div>
                         </div>
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold flex-shrink-0 ${
                           dj.isAcceptingRequests
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : 'bg-zinc-100 text-zinc-500'
@@ -2087,6 +2100,26 @@ export default function EnterpriseAdminDashboard() {
                       </div>
 
                       <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200/80 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-zinc-600">Email</span>
+                          <span className="text-zinc-900 font-medium truncate">
+                            {(dj as { email?: string }).email || 'Not provided'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-zinc-600">Phone</span>
+                          <span className="text-zinc-900 font-medium">
+                            {(dj as { phone?: string }).phone || 'Not provided'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-zinc-600">Genres</span>
+                          <span className="text-zinc-900 font-medium truncate">
+                            {Array.isArray((dj as { genres?: string[] }).genres) && (dj as { genres?: string[] }).genres!.length > 0
+                              ? (dj as { genres?: string[] }).genres!.join(', ')
+                              : 'Open Format'}
+                          </span>
+                        </div>
                         <div className="flex items-center justify-between">
                           <span className="text-zinc-600">Assigned Venue</span>
                           <span className="text-zinc-900 font-semibold">{dj.currentVenue?.name || 'Lounge Resident'}</span>
@@ -2094,6 +2127,12 @@ export default function EnterpriseAdminDashboard() {
                         <div className="flex items-center justify-between">
                           <span className="text-zinc-600">Base Track Price</span>
                           <span className="font-mono font-bold text-zinc-950">₦{dj.basePrice.toLocaleString()}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-zinc-600">Revenue Generated</span>
+                          <span className="font-mono font-bold text-emerald-700">
+                            ₦{((dj as { totalRevenue?: number }).totalRevenue || 0).toLocaleString()}
+                          </span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-zinc-600">Payout Recipient</span>
