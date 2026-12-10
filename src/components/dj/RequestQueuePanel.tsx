@@ -98,7 +98,23 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
   onPauseBridgeTrack,
 }) => {
   const { currentDj, requests, updateRequestStatus, processRefund } = useCueApp();
-  const hasPayoutBank = Boolean(currentDj?.paystackRecipientCode);
+  const [hasVerifiedBank, setHasVerifiedBank] = useState(Boolean(currentDj?.paystackRecipientCode));
+  const hasPayoutBank = Boolean(currentDj?.paystackRecipientCode) || hasVerifiedBank;
+
+  React.useEffect(() => {
+    if (currentDj?.paystackRecipientCode) {
+      setHasVerifiedBank(true);
+      return;
+    }
+    import('@/services/supabaseClient').then(({ getSupabaseClient }) => {
+      const sb = getSupabaseClient();
+      sb?.auth.getUser().then(({ data }) => {
+        if (data?.user?.user_metadata?.payout_bank?.recipientCode) {
+          setHasVerifiedBank(true);
+        }
+      }).catch(() => {});
+    });
+  }, [currentDj?.paystackRecipientCode]);
   const [filterTab, setFilterTab] = useState<'active' | 'completed' | 'all'>('active');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
