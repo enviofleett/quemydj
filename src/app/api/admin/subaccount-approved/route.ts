@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendQueMyDJEmail } from '@/services/emailService';
 import { generateBankSetupEmail } from '@/utils/emailTemplates';
+import { getSupabaseServiceClient } from '@/services/supabaseClient';
 
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       email?: string;
       name?: string;
+      handle?: string;
       role?: string;
       bankName?: string;
       accountNumber?: string;
@@ -14,7 +16,24 @@ export async function POST(req: NextRequest) {
       subaccountCode?: string;
     };
 
-    const email = body.email?.trim().toLowerCase();
+    let email = body.email?.trim().toLowerCase();
+    if (!email && (body.handle || body.name)) {
+      const supabase = getSupabaseServiceClient();
+      if (supabase) {
+        const { data: listData } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        const cleanHandle = (body.handle || '').replace(/^@+/, '').toLowerCase();
+        const cleanName = (body.name || '').toLowerCase();
+        const matched = listData?.users?.find((u) => {
+          const metaHandle = String(u.user_metadata?.handle || '').replace(/^@+/, '').toLowerCase();
+          const metaName = String(u.user_metadata?.name || '').toLowerCase();
+          return (cleanHandle && metaHandle === cleanHandle) || (cleanName && metaName === cleanName);
+        });
+        if (matched?.email) {
+          email = matched.email.toLowerCase();
+        }
+      }
+    }
+
     if (!email) {
       return NextResponse.json({ error: 'Recipient email is required' }, { status: 400 });
     }
