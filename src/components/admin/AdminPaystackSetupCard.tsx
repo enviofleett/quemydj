@@ -25,6 +25,11 @@ export const AdminPaystackSetupCard: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdRecords, setCreatedRecords] = useState<CreatedSubaccountRecord[]>([]);
+  const [notifyEmail, setNotifyEmail] = useState('');
+  const [notifyRole, setNotifyRole] = useState<'dj' | 'agent' | 'venue'>('dj');
+  const [notifySubaccount, setNotifySubaccount] = useState('');
+  const [isNotifying, setIsNotifying] = useState(false);
+  const [notifyMsg, setNotifyMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -237,6 +242,80 @@ export const AdminPaystackSetupCard: React.FC = () => {
           ))}
         </div>
       )}
+
+      {/* 1-Click Subaccount Approval Notification */}
+      <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 space-y-2.5">
+        <div>
+          <h3 className="text-[13px] font-semibold text-zinc-900 dark:text-white">
+            Notify Partner of Subaccount Approval
+          </h3>
+          <p className="text-[11.5px] text-zinc-500 dark:text-zinc-400">
+            After verifying a subaccount in Paystack, send an approval email to the DJ, Agent, or Venue Owner.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input
+            type="email"
+            value={notifyEmail}
+            onChange={(e) => setNotifyEmail(e.target.value)}
+            placeholder="Partner email"
+            className="h-9 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12.5px] sm:col-span-2"
+          />
+          <select
+            value={notifyRole}
+            onChange={(e) => setNotifyRole(e.target.value as 'dj' | 'agent' | 'venue')}
+            className="h-9 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12.5px]"
+          >
+            <option value="dj">DJ</option>
+            <option value="agent">Agent</option>
+            <option value="venue">Venue Owner</option>
+          </select>
+          <input
+            type="text"
+            value={notifySubaccount}
+            onChange={(e) => setNotifySubaccount(e.target.value)}
+            placeholder="ACCT_... (optional)"
+            className="h-9 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-[12.5px]"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11.5px] text-emerald-600 dark:text-emerald-400">
+            {notifyMsg || ''}
+          </span>
+          <button
+            type="button"
+            disabled={isNotifying || !notifyEmail.trim()}
+            onClick={async () => {
+              setIsNotifying(true);
+              setNotifyMsg(null);
+              try {
+                const res = await fetch('/api/admin/subaccount-approved', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    email: notifyEmail.trim(),
+                    role: notifyRole,
+                    subaccountCode: notifySubaccount.trim() || undefined,
+                  }),
+                });
+                const data = await res.json();
+                setNotifyMsg(res.ok ? `Approval email sent to ${notifyEmail.trim()}.` : data.error || 'Failed to send.');
+                if (res.ok) {
+                  setNotifyEmail('');
+                  setNotifySubaccount('');
+                }
+              } catch {
+                setNotifyMsg('Network error sending approval email.');
+              } finally {
+                setIsNotifying(false);
+              }
+            }}
+            className="h-8 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold disabled:opacity-50"
+          >
+            {isNotifying ? 'Sending...' : 'Send Approval Email'}
+          </button>
+        </div>
+      </div>
     </section>
   );
 };
