@@ -761,12 +761,12 @@ export function generateDjWelcomeEmail(params: {
         ${params.djName} <span style="font-size: 13px; font-weight: 500; color: #94a3b8;">(${params.handle})</span>
       </div>
       <p style="margin: 0 0 16px 0; font-size: 13px; color: #cbd5e1; line-height: 1.5;">
-        Your digital live workstation is primed. Here is what you can do right now:
+        Your booth is live and ready! Here&apos;s how to turn requests into extra bag every night:
       </p>
       <ul style="margin: 0 0 16px 0; padding-left: 20px; font-size: 13px; color: #e2e8f0; line-height: 1.8;">
-        <li><strong>Accept or Decline Requests:</strong> You maintain 100% editorial control over your set tempo.</li>
-        <li><strong>Earn Guaranteed Tips:</strong> Crowd tips and song payments are locked in escrow until accepted.</li>
-        <li><strong>Automatic Paystack Payouts:</strong> Set your bank account to receive automated multi-party splits.</li>
+        <li><strong>You Run the Set:</strong> Accept the tracks that fit your vibe, pass on the ones that don&apos;t.</li>
+        <li><strong>Get Paid for Every Drop:</strong> Guests pay upfront—once you play it, the money is yours.</li>
+        <li><strong>Fast Bank Payouts:</strong> Link your bank account once and get paid automatically.</li>
       </ul>
     </div>
   `;
