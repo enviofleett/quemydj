@@ -113,10 +113,11 @@ export default function DJBoothConsolePage() {
 
   const activeIncomingCount = requests.filter(
     (r) =>
-      r.status === 'waiting' ||
-      r.status === 'new_request' ||
-      r.status === 'accepted' ||
-      r.status === 'preparing'
+      r.djId === currentDj.id &&
+      (r.status === 'waiting' ||
+        r.status === 'new_request' ||
+        r.status === 'accepted' ||
+        r.status === 'preparing')
   ).length;
 
   const djRequests = requests.filter((r) => r.djId === currentDj.id);

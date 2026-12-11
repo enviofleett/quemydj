@@ -125,7 +125,9 @@ export const RequestQueuePanel: React.FC<RequestQueuePanelProps> = ({
     setTimeout(() => setCopiedId(null), 1800);
   };
 
-  const filteredRequests = requests.filter((r) => {
+  const filteredRequests = requests
+    .filter((r) => r.djId === currentDj.id)
+    .filter((r) => {
     if (filterTab === 'active') {
       return (
         r.status === 'waiting' ||
