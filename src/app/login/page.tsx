@@ -1374,22 +1374,31 @@ function LoginFormContent() {
                         <label className="text-xs font-bold text-[#1a2520] block">
                           Logo / Photo (Optional)
                         </label>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (!file) return;
-                            const reader = new FileReader();
-                            reader.onload = () => {
-                              if (typeof reader.result === 'string') {
-                                setDjAvatarUrl(reader.result);
-                              }
-                            };
-                            reader.readAsDataURL(file);
-                          }}
-                          className="w-full px-2.5 py-2 bg-[#fbfaf7] border border-[#dcd7cb] rounded-xl text-[11px] text-[#111915]"
-                        />
+                        <div className="flex items-center gap-2.5">
+                          {djAvatarUrl && (
+                            <img
+                              src={djAvatarUrl}
+                              alt="Preview"
+                              className="w-9 h-9 rounded-full object-cover border border-[#dcd7cb] flex-shrink-0"
+                            />
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                if (typeof reader.result === 'string') {
+                                  setDjAvatarUrl(reader.result);
+                                }
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                            className="w-full px-2.5 py-2 bg-[#fbfaf7] border border-[#dcd7cb] rounded-xl text-[11px] text-[#111915]"
+                          />
+                        </div>
                       </div>
                     </div>
 
