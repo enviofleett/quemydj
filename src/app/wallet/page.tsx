@@ -40,6 +40,41 @@ function WalletContent() {
   const [withdrawName, setWithdrawName] = useState('');
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null);
+  const [banks, setBanks] = useState<Array<{ name: string; code: string }>>([]);
+  const [withdrawBankCode, setWithdrawBankCode] = useState('');
+  const [isResolvingBank, setIsResolvingBank] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/paystack/banks')
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.banks)) setBanks(d.banks);
+      })
+      .catch(() => {});
+  }, []);
+
+  const resolveWithdrawAccount = async (acct: string, code: string) => {
+    if (acct.length !== 10 || !code) return;
+    setIsResolvingBank(true);
+    setWithdrawMsg(null);
+    try {
+      const res = await fetch('/api/paystack/resolve-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountNumber: acct, bankCode: code }),
+      });
+      const data = await res.json();
+      if (data.accountName) {
+        setWithdrawName(data.accountName);
+      } else if (data.error) {
+        setWithdrawMsg(data.error);
+      }
+    } catch {
+      setWithdrawMsg('Could not verify account.');
+    } finally {
+      setIsResolvingBank(false);
+    }
+  };
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [verifiedRefs, setVerifiedRefs] = useState<Set<string>>(new Set());
 
@@ -457,20 +492,39 @@ function WalletContent() {
                 placeholder="Amount (min ₦500)"
                 className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
               />
-              <input
-                type="text"
+              <select
                 required
-                value={withdrawBank}
-                onChange={(e) => setWithdrawBank(e.target.value)}
-                placeholder="Bank Name (e.g. Zenith Bank)"
+                value={withdrawBankCode}
+                onChange={(e) => {
+                  const code = e.target.value;
+                  setWithdrawBankCode(code);
+                  const found = banks.find((b) => b.code === code);
+                  setWithdrawBank(found?.name || '');
+                  if (withdrawAcct.length === 10 && code) {
+                    resolveWithdrawAccount(withdrawAcct, code);
+                  }
+                }}
                 className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
-              />
+              >
+                <option value="">Select your bank...</option>
+                {banks.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
                 required
                 maxLength={10}
                 value={withdrawAcct}
-                onChange={(e) => setWithdrawAcct(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                  setWithdrawAcct(digits);
+                  if (digits.length === 10 && withdrawBankCode) {
+                    resolveWithdrawAccount(digits, withdrawBankCode);
+                  }
+                }}
                 placeholder="10-digit Account Number"
                 className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
               />
@@ -479,7 +533,7 @@ function WalletContent() {
                 required
                 value={withdrawName}
                 onChange={(e) => setWithdrawName(e.target.value)}
-                placeholder="Account Holder Name"
+                placeholder={isResolvingBank ? 'Verifying account...' : 'Account Holder Name'}
                 className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
               />
               <div className="sm:col-span-2 flex items-center justify-between gap-2 pt-1">
