@@ -71,11 +71,14 @@ export const FinancesWalletView: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
 
+    const bankStorageKey = `${STORAGE_KEY_BANK}_${currentDj.id}`;
     const loadSavedBank = async () => {
       try {
-        const localRaw = localStorage.getItem(STORAGE_KEY_BANK);
+        const localRaw = localStorage.getItem(bankStorageKey);
         if (localRaw && !cancelled) {
           setSavedBank(JSON.parse(localRaw));
+        } else if (!cancelled) {
+          setSavedBank(null);
         }
       } catch {}
 
@@ -89,7 +92,7 @@ export const FinancesWalletView: React.FC = () => {
           if (remoteBank && remoteBank.accountNumber && !cancelled) {
             setSavedBank(remoteBank);
             try {
-              localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(remoteBank));
+              localStorage.setItem(bankStorageKey, JSON.stringify(remoteBank));
             } catch {}
           }
         } catch {}
@@ -115,7 +118,7 @@ export const FinancesWalletView: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [currentDj.id]);
 
   // Open modal pre-filled if editing
   const openBankModal = () => {
@@ -269,7 +272,7 @@ export const FinancesWalletView: React.FC = () => {
       // 3. Persist locally for instant hydration
       setSavedBank(bankRecord);
       try {
-        localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(bankRecord));
+        localStorage.setItem(`${STORAGE_KEY_BANK}_${currentDj.id}`, JSON.stringify(bankRecord));
       } catch {}
 
       setIsBankModalOpen(false);

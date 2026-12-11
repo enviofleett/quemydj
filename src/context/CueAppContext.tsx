@@ -175,6 +175,24 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
   const [disputes, setDisputes] = useState<DisputeRecord[]>([]);
   const [activeVenueId, setActiveVenueIdState] = useState<string>('venue-skyline');
 
+  // Ensure newly registered/logged-in DJs are fetched immediately if not yet in `djs`
+  useEffect(() => {
+    if (!authenticatedDjId) return;
+    if (djs.some((d) => d.id === authenticatedDjId)) return;
+    let cancelled = false;
+    fetch('/api/djs')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.source === 'supabase' && Array.isArray(data.djs)) {
+          setDjs(data.djs);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticatedDjId, djs]);
+
   const currentDj = authenticatedDjId
     ? djs.find((d) => d.id === authenticatedDjId) || EMPTY_DJ_PLACEHOLDER
     : djs[0] || EMPTY_DJ_PLACEHOLDER;
