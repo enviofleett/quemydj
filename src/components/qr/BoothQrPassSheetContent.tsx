@@ -166,20 +166,12 @@ export const BoothQrPassSheetContent: React.FC<BoothQrPassSheetContentProps> = (
           />
         </div>
 
-        {/* Passcode & Rate Footer */}
+        {/* Rate Footer */}
         <div className="pt-3 border-t border-white/10 flex items-center justify-between text-left px-1">
-          <div>
-            <span className="text-[11px] text-zinc-400 block">Table Passcode</span>
-            <span className="text-[22px] font-mono font-bold text-emerald-400 tracking-tight">
-              {passcode}
-            </span>
-          </div>
-          <div className="text-right tabular-nums">
-            <span className="text-[11px] text-zinc-400 block">Request Rate</span>
-            <span className="text-[18px] font-bold text-white">
-              ₦{basePrice.toLocaleString()}
-            </span>
-          </div>
+          <span className="text-[11px] text-zinc-400">Request Rate</span>
+          <span className="text-[18px] font-bold text-white tabular-nums">
+            ₦{basePrice.toLocaleString()}
+          </span>
         </div>
       </div>
 
