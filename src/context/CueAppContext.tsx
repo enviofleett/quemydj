@@ -175,10 +175,9 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
   const [disputes, setDisputes] = useState<DisputeRecord[]>([]);
   const [activeVenueId, setActiveVenueIdState] = useState<string>('venue-skyline');
 
-  const currentDj =
-    (authenticatedDjId && djs.find((d) => d.id === authenticatedDjId)) ||
-    djs[0] ||
-    EMPTY_DJ_PLACEHOLDER;
+  const currentDj = authenticatedDjId
+    ? djs.find((d) => d.id === authenticatedDjId) || EMPTY_DJ_PLACEHOLDER
+    : djs[0] || EMPTY_DJ_PLACEHOLDER;
   const activeVenue = venues.find((v) => v.id === activeVenueId) || venues[0];
 
   // Sync persisted state after client hydration so SSR and initial client render match 100%

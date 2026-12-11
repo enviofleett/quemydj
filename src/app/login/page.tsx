@@ -102,6 +102,9 @@ function LoginFormContent() {
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [djBasePrice, setDjBasePrice] = useState('5000');
+  const [djGenres, setDjGenres] = useState<string[]>(['Afrobeats', 'Amapiano']);
+  const [djAvatarUrl, setDjAvatarUrl] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -321,6 +324,9 @@ function LoginFormContent() {
               password,
               name: stageName,
               role: 'dj',
+              basePrice: Number(djBasePrice) || 5000,
+              genres: djGenres,
+              avatarUrl: djAvatarUrl || undefined,
             }),
           });
           const result = await res.json();
@@ -1346,6 +1352,73 @@ function LoginFormContent() {
                           placeholder="DJ Spinall"
                           className="w-full pl-10 pr-4 py-3 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] focus:ring-2 focus:ring-[#07241b]/15 rounded-xl text-xs font-semibold text-[#111915] placeholder:text-[#9e988a] focus:outline-none transition-all shadow-sm"
                         />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#1a2520] block">
+                          Base Track Rate (₦)
+                        </label>
+                        <input
+                          type="number"
+                          min={500}
+                          step={500}
+                          value={djBasePrice}
+                          onChange={(e) => setDjBasePrice(e.target.value)}
+                          placeholder="5000"
+                          className="w-full px-3.5 py-2.5 bg-[#fbfaf7] hover:bg-white focus:bg-white border border-[#dcd7cb] focus:border-[#07241b] rounded-xl text-xs font-semibold text-[#111915] focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#1a2520] block">
+                          Logo / Photo (Optional)
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const reader = new FileReader();
+                            reader.onload = () => {
+                              if (typeof reader.result === 'string') {
+                                setDjAvatarUrl(reader.result);
+                              }
+                            };
+                            reader.readAsDataURL(file);
+                          }}
+                          className="w-full px-2.5 py-2 bg-[#fbfaf7] border border-[#dcd7cb] rounded-xl text-[11px] text-[#111915]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[#1a2520] block">
+                        Genres You Play
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Afrobeats', 'Amapiano', 'Hip-Hop', 'House', 'Reggae', 'R&B'].map((g) => {
+                          const active = djGenres.includes(g);
+                          return (
+                            <button
+                              key={g}
+                              type="button"
+                              onClick={() =>
+                                setDjGenres((prev) =>
+                                  prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-[#07241b] text-white border-[#07241b]'
+                                  : 'bg-[#fbfaf7] text-[#5c594f] border-[#dcd7cb]'
+                              }`}
+                            >
+                              {g}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
