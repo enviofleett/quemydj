@@ -602,6 +602,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
     passcode?: string;
   }) => {
     let targetLiveSession: DJ['liveSession'] | undefined;
+    const existsInDjs = djs.some((d) => d.id === currentDj.id);
     const updated = djs.map((d) => {
       if (d.id === currentDj.id) {
         targetLiveSession = d.liveSession
@@ -622,7 +623,27 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
       }
       return d;
     });
-    saveDjs(updated);
+    if (!existsInDjs && currentDj.id && currentDj.id !== EMPTY_DJ_PLACEHOLDER.id) {
+      targetLiveSession = currentDj.liveSession
+        ? {
+            ...currentDj.liveSession,
+            basePrice: updates.basePrice !== undefined ? updates.basePrice : currentDj.liveSession.basePrice,
+            passcode: updates.passcode !== undefined ? updates.passcode : currentDj.liveSession.passcode,
+          }
+        : currentDj.liveSession;
+      const updatedCurrent: DJ = {
+        ...currentDj,
+        name: updates.name !== undefined ? updates.name : currentDj.name,
+        handle: updates.handle !== undefined ? updates.handle : currentDj.handle,
+        bio: updates.bio !== undefined ? updates.bio : currentDj.bio,
+        genres: updates.genres !== undefined ? updates.genres : currentDj.genres,
+        liveSession: targetLiveSession,
+      };
+      setAuthenticatedDjFallback(updatedCurrent);
+      saveDjs([updatedCurrent, ...updated]);
+    } else {
+      saveDjs(updated);
+    }
     if (typeof window !== 'undefined') {
       fetch('/api/djs', {
         method: 'PATCH',
