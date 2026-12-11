@@ -296,8 +296,11 @@ export const FinancesWalletView: React.FC = () => {
 
   const selectedBankObj = banks.find((b) => b.code === selectedBankCode);
 
+  // Scope requests strictly to the current DJ
+  const djRequests = requests.filter((r) => r.djId === currentDj.id);
+
   // Calculate live earnings from paid requests
-  const eligibleRequests = requests.filter(
+  const eligibleRequests = djRequests.filter(
     (r) =>
       r.status === 'played' ||
       r.status === 'playing' ||
@@ -481,7 +484,7 @@ export const FinancesWalletView: React.FC = () => {
         </div>
 
         <div className="divide-y divide-[var(--dj-border-subtle)] max-h-[380px] overflow-y-auto">
-          {requests.length === 0 ? (
+          {djRequests.length === 0 ? (
             <div className="py-12 px-6 text-center">
               <div className="w-10 h-10 rounded-full bg-[var(--dj-bg-control)] border border-[var(--dj-border)] flex items-center justify-center mx-auto mb-3 text-[var(--dj-text-muted)]">
                 <Wallet className="w-4 h-4" />
@@ -494,7 +497,7 @@ export const FinancesWalletView: React.FC = () => {
               </p>
             </div>
           ) : (
-            requests.map((req) => {
+            djRequests.map((req) => {
               const isRefunded = req.status === 'refunded' || req.status === 'declined';
               const timeStr = new Date(req.createdAt).toLocaleTimeString([], {
                 hour: '2-digit',
