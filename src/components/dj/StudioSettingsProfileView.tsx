@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useCueApp } from '@/context/CueAppContext';
 import { BoothQrPassSheetContent } from '@/components/qr/BoothQrPassSheetContent';
 import {
@@ -40,6 +40,21 @@ export const StudioSettingsProfileView: React.FC = () => {
   const [selectedGenres, setSelectedGenres] = useState<string[]>(currentDj.genres || []);
   const [isAccepting, setIsAccepting] = useState(session?.isAcceptingRequests ?? true);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  // Sync form state when currentDj loads or changes asynchronously
+  useEffect(() => {
+    setName(currentDj.name);
+    setHandle(currentDj.handle);
+    setBio(currentDj.bio || '');
+    setPasscode(currentDj.liveSession?.passcode || '');
+    setPrice(
+      currentDj.liveSession?.basePrice
+        ? currentDj.liveSession.basePrice.toString()
+        : '5000'
+    );
+    setSelectedGenres(currentDj.genres || []);
+    setIsAccepting(currentDj.liveSession?.isAcceptingRequests ?? true);
+  }, [currentDj.id, currentDj.name, currentDj.handle, currentDj.liveSession?.basePrice, currentDj.liveSession?.passcode]);
 
   const toggleGenre = (genre: string) => {
     setSelectedGenres((prev) =>
