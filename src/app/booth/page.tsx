@@ -244,14 +244,29 @@ export default function MobileSocialHomePage() {
     );
   }, [songs, songSearchQuery, selectedGenre, apiSearchResults]);
 
+  const [myRequestIds, setMyRequestIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem('quemydj_my_request_ids');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
   const guestRequests = useMemo(() => {
     return requests.filter((r) => {
+      const isMine =
+        myRequestIds.includes(r.id) ||
+        Boolean((r as { paymentReference?: string }).paymentReference && myRequestIds.includes((r as { paymentReference?: string }).paymentReference!));
+      if (!isMine) return false;
       if (statusFilter === 'playing') return r.status === 'playing';
       if (statusFilter === 'waiting') return r.status === 'waiting' || r.status === 'accepted';
       if (statusFilter === 'played') return r.status === 'played' || r.status === 'declined';
       return true;
     });
-  }, [requests, statusFilter]);
+  }, [requests, statusFilter, myRequestIds]);
 
   const handleResolveCode = useCallback(
     (rawInput: string) => {
@@ -320,6 +335,15 @@ export default function MobileSocialHomePage() {
       .then((res) => res.json())
       .then((data) => {
         if (data?.verified) {
+          try {
+            const raw = localStorage.getItem('quemydj_my_request_ids');
+            const prev: string[] = raw ? JSON.parse(raw) : [];
+            const next = Array.from(
+              new Set([...prev, ref, ...(data?.request?.id ? [data.request.id] : [])])
+            );
+            localStorage.setItem('quemydj_my_request_ids', JSON.stringify(next));
+            setMyRequestIds(next);
+          } catch {}
           setPaymentSuccess(true);
           try {
             confetti({ particleCount: 50, spread: 60, origin: { y: 0.65 } });
