@@ -119,9 +119,11 @@ export default function DJBoothConsolePage() {
       r.status === 'preparing'
   ).length;
 
-  const playedCount = requests.filter((r) => r.status === 'played').length;
+  const djRequests = requests.filter((r) => r.djId === currentDj.id);
 
-  const totalEarnedToday = requests
+  const playedCount = djRequests.filter((r) => r.status === 'played').length;
+
+  const totalEarnedToday = djRequests
     .filter((r) => r.status === 'played')
     .reduce((acc, curr) => acc + (curr.amount || 0), 0);
 
