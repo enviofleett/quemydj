@@ -956,3 +956,45 @@ export function generateBankSetupEmail(params: {
     html,
   };
 }
+
+export function generateSongPlayingEmail(params: {
+  guestName?: string;
+  songTitle: string;
+  artist: string;
+  djName: string;
+  venueName: string;
+  trackUrl: string;
+}) {
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; margin-bottom: 16px;">
+      <tr>
+        <td style="padding: 18px 20px;">
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #15803d; margin-bottom: 8px;">
+            Now Playing Live
+          </div>
+          <div style="font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">
+            ${params.songTitle} — ${params.artist}
+          </div>
+          <div style="font-size: 13px; color: #166534;">
+            Dropped live by <strong>${params.djName}</strong> at ${params.venueName}.
+          </div>
+        </td>
+      </tr>
+    </table>
+  `;
+
+  const html = renderQueMyDJEmailBase({
+    recipientName: params.guestName || 'Partygoer',
+    headline: 'Your Song Is Playing Now!',
+    introText: `Turn up! ${params.djName} just dropped your song live. Tap "Confirm Heard" on your tracker once you hear it.`,
+    bodyHtml,
+    ctaText: 'Confirm Heard Now',
+    ctaUrl: params.trackUrl,
+    secondaryNote: 'If you do not confirm within 60 minutes, the system will automatically release payment to the DJ.',
+  });
+
+  return {
+    subject: `Your song "${params.songTitle}" is playing now! 🎶`,
+    html,
+  };
+}

@@ -8,6 +8,7 @@ import {
   generateDjWelcomeEmail,
   generateGuestWelcomeEmail,
   generateBankSetupEmail,
+  generateSongPlayingEmail,
 } from '@/utils/emailTemplates';
 
 export async function GET(req: NextRequest) {
@@ -96,6 +97,17 @@ export async function GET(req: NextRequest) {
         accountNumber: '9120020048',
         accountName: 'SYLVESTER CHINEDU CHUDE',
         subaccountCode: 'ACCT_bbm0o9c52156bnt',
+      });
+      return new NextResponse(email.html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+    case 'song_playing': {
+      const email = generateSongPlayingEmail({
+        guestName: 'Alex',
+        songTitle: 'Could You Be Loved',
+        artist: 'Bob Marley & The Wailers',
+        djName: 'DJCHUCHU',
+        venueName: 'Live Club Booth',
+        trackUrl: 'https://www.quemydj.com/booth',
       });
       return new NextResponse(email.html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     }

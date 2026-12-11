@@ -22,7 +22,7 @@ export default function LandingPage() {
                   INFLUENCE THE DJ&apos;S PLAYLIST LIVE
                 </p>
 
-                <h1 className="font-[family-name:var(--font-anton)] text-[clamp(2rem,9.5vw,5.25rem)] leading-[0.94] tracking-[-0.01em] uppercase text-[#11110F] mb-6 sm:mb-8">
+                <h1 className="font-[family-name:var(--font-anton)] text-[clamp(2rem,8.5vw,2.75rem)] sm:text-[3.5rem] xl:text-[4.5rem] leading-[0.94] tracking-[-0.01em] uppercase text-[#11110F] mb-6 sm:mb-8">
                   <span className="block">THE NIGHT</span>
                   <span className="block">IS YOURS.</span>
                   <span className="inline-block max-w-full bg-[#C7F464] text-[#11110F] px-2.5 sm:px-4 py-0.5 mt-1.5 sm:whitespace-nowrap">
