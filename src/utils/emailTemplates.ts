@@ -504,16 +504,16 @@ export function generateGuestReceiptEmail(params: {
         </tr>
       </table>
       <div style="font-size: 16px; font-weight: 800; color: #ffffff; margin-bottom: 6px;">
-        Claim Your Permanent Guest Profile
+        Top Up Once, Request All Night
       </div>
       <p style="margin: 0 0 14px 0; font-size: 12px; color: #a1a1aa; line-height: 1.5;">
-        Since you made this request at the booth, your guest tokens and request history are temporarily saved. Complete your free registration in one click to lock in your wallet balance, re-request favorites next weekend, and follow live ETA updates directly.
+        Skip Paystack on every song! Create your free QueMyDJ account to top up your wallet once and drop song requests all night with 1 tap.
       </p>
       <table role="presentation" border="0" cellpadding="0" cellspacing="0">
         <tr>
           <td>
             <a href="${params.dashboardActivationUrl}" target="_blank" style="display: inline-block; background-color: #10b981; color: #000000; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 800; text-decoration: none; padding: 11px 22px; border-radius: 8px;">
-              Complete Registration &amp; Open Dashboard &rarr;
+              Create Free Account &amp; Top Up &rarr;
             </a>
           </td>
         </tr>
@@ -524,10 +524,10 @@ export function generateGuestReceiptEmail(params: {
     <!-- INVITE TO REGISTER WHEN NO ACTIVATION LINK PRESENT -->
     <div style="background-color: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 12px; padding: 18px 20px; margin: 24px 0 10px 0;">
       <div style="font-size: 14px; font-weight: 800; color: #09090b; margin-bottom: 4px;">
-        Take Full Control of Your Night
+        Top Up Once, Request All Night
       </div>
       <p style="margin: 0 0 12px 0; font-size: 12px; color: #52525b; line-height: 1.5;">
-        Never lose track of your requests. Register your free account to unlock your Club Night Wallet, view historical setlists, and send priority tokens in 1 tap.
+        Skip Paystack on every song! Create a free account to top up your wallet once and drop song requests all night with 1 tap.
       </p>
       <a href="https://quemydj.com/login?role=guest&redirect=/booth" target="_blank" style="display: inline-block; background-color: #09090b; color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; text-decoration: none; padding: 9px 18px; border-radius: 7px;">
         Complete Registration &rarr;
