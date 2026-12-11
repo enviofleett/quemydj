@@ -166,6 +166,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
   const [userRole, setUserRoleState] = useState<'guest' | 'dj'>('guest');
   const [isDjAuthenticated, setIsDjAuthenticated] = useState<boolean>(false);
   const [authenticatedDjId, setAuthenticatedDjId] = useState<string | null>(null);
+  const [authenticatedDjFallback, setAuthenticatedDjFallback] = useState<DJ | null>(null);
   const [djs, setDjs] = useState<DJ[]>([]);
   const [requests, setRequests] = useState<SongRequest[]>([]);
   const [djLibrary, setDjLibrary] = useState<Song[]>([]);
@@ -194,7 +195,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
   }, [authenticatedDjId, djs]);
 
   const currentDj = authenticatedDjId
-    ? djs.find((d) => d.id === authenticatedDjId) || EMPTY_DJ_PLACEHOLDER
+    ? djs.find((d) => d.id === authenticatedDjId) || authenticatedDjFallback || EMPTY_DJ_PLACEHOLDER
     : djs[0] || EMPTY_DJ_PLACEHOLDER;
   const activeVenue = venues.find((v) => v.id === activeVenueId) || venues[0];
 
@@ -315,6 +316,25 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
         const name = u.user_metadata?.name || u.email?.split('@')[0] || 'User';
 
         if (role === 'dj') {
+          const slugBase = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'dj';
+          const fallbackHandle = `@${slugBase}${u.id.slice(0, 4)}`;
+          const metaBasePrice = typeof u.user_metadata?.basePrice === 'number' && u.user_metadata.basePrice >= 500 ? u.user_metadata.basePrice : 5000;
+          const metaGenres = Array.isArray(u.user_metadata?.genres) && u.user_metadata.genres.length > 0 ? u.user_metadata.genres : ['Afrobeats', 'Amapiano'];
+          const metaAvatar = typeof u.user_metadata?.avatarUrl === 'string' && u.user_metadata.avatarUrl ? u.user_metadata.avatarUrl : '/brand-logo-circle.png';
+          setAuthenticatedDjFallback({
+            ...EMPTY_DJ_PLACEHOLDER,
+            id: u.id,
+            name,
+            handle: fallbackHandle,
+            avatarUrl: metaAvatar,
+            genres: metaGenres,
+            liveSession: {
+              ...EMPTY_DJ_PLACEHOLDER.liveSession!,
+              id: `session-${u.id.slice(0, 8)}`,
+              title: `${name} Live`,
+              basePrice: metaBasePrice,
+            },
+          });
           setIsDjAuthenticated(true);
           setAuthenticatedDjId(u.id);
           setUserRoleState('dj');
@@ -347,6 +367,25 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
           const name = u.user_metadata?.name || u.email?.split('@')[0] || 'User';
 
           if (role === 'dj') {
+            const slugBase = name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'dj';
+            const fallbackHandle = `@${slugBase}${u.id.slice(0, 4)}`;
+            const metaBasePrice = typeof u.user_metadata?.basePrice === 'number' && u.user_metadata.basePrice >= 500 ? u.user_metadata.basePrice : 5000;
+            const metaGenres = Array.isArray(u.user_metadata?.genres) && u.user_metadata.genres.length > 0 ? u.user_metadata.genres : ['Afrobeats', 'Amapiano'];
+            const metaAvatar = typeof u.user_metadata?.avatarUrl === 'string' && u.user_metadata.avatarUrl ? u.user_metadata.avatarUrl : '/brand-logo-circle.png';
+            setAuthenticatedDjFallback({
+              ...EMPTY_DJ_PLACEHOLDER,
+              id: u.id,
+              name,
+              handle: fallbackHandle,
+              avatarUrl: metaAvatar,
+              genres: metaGenres,
+              liveSession: {
+                ...EMPTY_DJ_PLACEHOLDER.liveSession!,
+                id: `session-${u.id.slice(0, 8)}`,
+                title: `${name} Live`,
+                basePrice: metaBasePrice,
+              },
+            });
             setIsDjAuthenticated(true);
             setAuthenticatedDjId(u.id);
             setUserRoleState('dj');
