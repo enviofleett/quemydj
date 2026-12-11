@@ -47,6 +47,7 @@ interface CueAppContextType {
     name?: string;
     handle?: string;
     bio?: string;
+    avatarUrl?: string;
     genres?: string[];
     basePrice?: number;
     passcode?: string;
@@ -597,6 +598,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
     name?: string;
     handle?: string;
     bio?: string;
+    avatarUrl?: string;
     genres?: string[];
     basePrice?: number;
     passcode?: string;
@@ -617,6 +619,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
           name: updates.name !== undefined ? updates.name : d.name,
           handle: updates.handle !== undefined ? updates.handle : d.handle,
           bio: updates.bio !== undefined ? updates.bio : d.bio,
+          avatarUrl: updates.avatarUrl !== undefined ? updates.avatarUrl : d.avatarUrl,
           genres: updates.genres !== undefined ? updates.genres : d.genres,
           liveSession: targetLiveSession,
         };
@@ -636,6 +639,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
         name: updates.name !== undefined ? updates.name : currentDj.name,
         handle: updates.handle !== undefined ? updates.handle : currentDj.handle,
         bio: updates.bio !== undefined ? updates.bio : currentDj.bio,
+        avatarUrl: updates.avatarUrl !== undefined ? updates.avatarUrl : currentDj.avatarUrl,
         genres: updates.genres !== undefined ? updates.genres : currentDj.genres,
         liveSession: targetLiveSession,
       };

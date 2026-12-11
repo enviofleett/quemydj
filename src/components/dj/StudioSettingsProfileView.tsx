@@ -35,6 +35,7 @@ export const StudioSettingsProfileView: React.FC = () => {
   const [name, setName] = useState(currentDj.name);
   const [handle, setHandle] = useState(currentDj.handle);
   const [bio, setBio] = useState(currentDj.bio || '');
+  const [avatarUrl, setAvatarUrl] = useState(currentDj.avatarUrl || '/brand-logo-circle.png');
   const [price, setPrice] = useState(session?.basePrice ? session.basePrice.toString() : '5000');
   const [selectedGenres, setSelectedGenres] = useState<string[]>(currentDj.genres || []);
   const [isAccepting, setIsAccepting] = useState(session?.isAcceptingRequests ?? true);
@@ -45,6 +46,7 @@ export const StudioSettingsProfileView: React.FC = () => {
     setName(currentDj.name);
     setHandle(currentDj.handle);
     setBio(currentDj.bio || '');
+    setAvatarUrl(currentDj.avatarUrl || '/brand-logo-circle.png');
     setPrice(
       currentDj.liveSession?.basePrice
         ? currentDj.liveSession.basePrice.toString()
@@ -52,7 +54,7 @@ export const StudioSettingsProfileView: React.FC = () => {
     );
     setSelectedGenres(currentDj.genres || []);
     setIsAccepting(currentDj.liveSession?.isAcceptingRequests ?? true);
-  }, [currentDj.id, currentDj.name, currentDj.handle, currentDj.liveSession?.basePrice]);
+  }, [currentDj.id, currentDj.name, currentDj.handle, currentDj.avatarUrl, currentDj.liveSession?.basePrice]);
 
   const toggleGenre = (genre: string) => {
     setSelectedGenres((prev) =>
@@ -67,6 +69,7 @@ export const StudioSettingsProfileView: React.FC = () => {
       name,
       handle,
       bio,
+      avatarUrl,
       genres: selectedGenres,
       basePrice: parsedPrice,
     });
@@ -166,6 +169,34 @@ export const StudioSettingsProfileView: React.FC = () => {
 
           {/* DJ Name & Handle */}
           <div className="p-4 rounded-xl bg-[var(--dj-bg-card-subtle)] border border-[var(--dj-border)] space-y-3">
+            <div>
+              <label className="text-[11px] font-bold text-[var(--dj-text-secondary)] block mb-1.5">
+                Profile Picture / DJ Logo
+              </label>
+              <div className="flex items-center gap-3">
+                <img
+                  src={avatarUrl || '/brand-logo-circle.png'}
+                  alt={name || 'DJ Avatar'}
+                  className="w-12 h-12 rounded-full object-cover border border-[var(--dj-border)] shrink-0"
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setAvatarUrl(reader.result);
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                  }}
+                  className="w-full text-[11px] text-[var(--dj-text-secondary)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-[var(--dj-border)] file:text-[11px] file:font-semibold file:bg-[var(--dj-input-bg)] file:text-[var(--dj-text-primary)] hover:file:opacity-90 cursor-pointer"
+                />
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-[11px] font-bold text-[var(--dj-text-secondary)] block">DJ Name</label>

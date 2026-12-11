@@ -135,6 +135,7 @@ export async function PATCH(req: Request) {
 
     const updatePayload: Record<string, unknown> = {};
     if (typeof body.name === 'string' && body.name.trim()) updatePayload.name = body.name.trim();
+    if (typeof body.avatarUrl === 'string' && body.avatarUrl.trim()) updatePayload.avatar_url = body.avatarUrl.trim();
     if (typeof body.handle === 'string' && body.handle.trim()) {
       updatePayload.handle = body.handle.trim().startsWith('@')
         ? body.handle.trim()
