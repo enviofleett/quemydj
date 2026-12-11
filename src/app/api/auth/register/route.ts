@@ -81,17 +81,16 @@ export async function POST(req: Request) {
       const passcode = `${slugBase.slice(0, 3).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
       const sessionId = `session-${data.user.id.slice(0, 8)}`;
 
-      await serviceClient.from('djs').upsert(
+      const { error: djUpsertError } = await serviceClient.from('djs').upsert(
         {
           id: data.user.id,
           name: displayName,
           handle,
-          avatar_url:
-            '/brand-logo-circle.png',
+          avatar_url: avatarUrl || '/brand-logo-circle.png',
           banner_url:
             'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',
           bio: 'Live Resident DJ on QueMyDJ.',
-          genres: ['Afrobeats', 'Amapiano', 'Hip-Hop'],
+          genres: resolvedGenres,
           current_venue: {
             name: 'Live Club Booth',
             city: 'Lagos',
@@ -108,7 +107,7 @@ export async function POST(req: Request) {
             venueName: 'Live Club Booth',
             eventTitle: `${displayName} Live`,
             isAcceptingRequests: true,
-            basePrice: 5000,
+            basePrice: resolvedBasePrice,
             serviceFee: 500,
             passcode,
             startedAt: new Date().toISOString(),
@@ -118,6 +117,9 @@ export async function POST(req: Request) {
         },
         { onConflict: 'id' }
       );
+      if (djUpsertError) {
+        console.error('[auth/register] Failed to upsert DJ profile:', djUpsertError);
+      }
     }
 
     // If registering as an Onboarding Agent, automatically provision their agent record
