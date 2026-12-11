@@ -10,7 +10,17 @@ import { saveAgent, getAgentReferralPolicy } from '@/services/agentService';
 
 export async function POST(req: Request) {
   try {
-    const { email, password, name, role } = await req.json();
+    const { email, password, name, role, avatarUrl, basePrice, genres } = (await req.json()) as {
+      email?: string;
+      password?: string;
+      name?: string;
+      role?: string;
+      avatarUrl?: string;
+      basePrice?: number;
+      genres?: string[];
+    };
+    const resolvedBasePrice = typeof basePrice === 'number' && basePrice >= 500 ? basePrice : 5000;
+    const resolvedGenres = Array.isArray(genres) && genres.length > 0 ? genres : ['Afrobeats', 'Amapiano'];
 
     if (!email || !password) {
       return NextResponse.json(
@@ -88,8 +98,8 @@ export async function POST(req: Request) {
             address: 'Main Stage',
           },
           active_session_id: sessionId,
-          is_accepting_requests: true,
-          base_price: 5000,
+          is_accepting_requests: false,
+          base_price: resolvedBasePrice,
           service_fee: 500,
           passcode,
           live_session: {
