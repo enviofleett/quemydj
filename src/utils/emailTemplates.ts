@@ -813,7 +813,7 @@ export function generateGuestWelcomeEmail(params: {
         You Are The Party. Now You Run The Music.
       </div>
       <p style="margin: 0 0 18px 0; font-size: 13px; line-height: 1.6; color: #a1a1aa;">
-        Welcome to <strong>DJQ (QueMyDJ)</strong> — the platform built so partygoers and friends never have to shout over heavy bass or tap the DJ booth glass again. Here is how your VIP crowd takeover works:
+        Welcome to <strong>QueMyDJ</strong> — no more shouting over loud speakers. Here&apos;s how it works in 3 easy steps:
       </p>
 
       <!-- 3-STEP EXPLAINER GRID -->
@@ -830,7 +830,7 @@ export function generateGuestWelcomeEmail(params: {
                     Scan the Booth QR Code
                   </div>
                   <div style="font-size: 12px; color: #71717a; line-height: 1.5;">
-                    Point your camera at the DJ booth standee or table sticker to connect instantly to the resident selector on duty.
+                    Scan the DJ&apos;s QR code or search their handle to connect right away.
                   </div>
                 </td>
               </tr>
@@ -846,10 +846,10 @@ export function generateGuestWelcomeEmail(params: {
                 </td>
                 <td style="padding-left: 14px; vertical-align: top;">
                   <div style="font-size: 13px; font-weight: 700; color: #ffffff; margin-bottom: 2px;">
-                    Pick Your Anthem &amp; Drop Tokens
+                    Pick Your Song &amp; Pay
                   </div>
                   <div style="font-size: 12px; color: #71717a; line-height: 1.5;">
-                    Search millions of songs or pick the DJ's suggested vibe crates. Use tokens to boost your track and add a crew or birthday shoutout.
+                    Pick your favorite song, pay a small fee, and the DJ will queue it up for you.
                   </div>
                 </td>
               </tr>
@@ -865,10 +865,10 @@ export function generateGuestWelcomeEmail(params: {
                 </td>
                 <td style="padding-left: 14px; vertical-align: top;">
                   <div style="font-size: 13px; font-weight: 700; color: #ffffff; margin-bottom: 2px;">
-                    Watch the Queue &amp; Hear It Dropped
+                    Watch the Queue &amp; Vibe
                   </div>
                   <div style="font-size: 12px; color: #71717a; line-height: 1.5;">
-                    Follow real-time ETA countdowns on your phone. If a DJ cannot fit your song due to closing time, your tokens are 100% auto-refunded.
+                    Watch the queue on your phone to know when your song is about to play. If the DJ can&apos;t play it, you get your money back.
                   </div>
                 </td>
               </tr>
