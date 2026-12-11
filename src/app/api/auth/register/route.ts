@@ -57,6 +57,13 @@ export async function POST(req: Request) {
       user_metadata: {
         role: normalizedRole,
         name: displayName,
+        ...(normalizedRole === 'dj'
+          ? {
+              basePrice: resolvedBasePrice,
+              genres: resolvedGenres,
+              avatarUrl: avatarUrl || '/brand-logo-circle.png',
+            }
+          : {}),
       },
     });
 
