@@ -2074,9 +2074,9 @@ export default function EnterpriseAdminDashboard() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          {dj.avatar ? (
+                          {dj.avatarUrl ? (
                             <img
-                              src={dj.avatar}
+                              src={dj.avatarUrl}
                               alt={dj.name}
                               className="w-10 h-10 rounded-full object-cover border border-zinc-200 flex-shrink-0"
                             />
