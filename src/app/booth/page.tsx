@@ -52,6 +52,8 @@ export default function MobileSocialHomePage() {
   const [selectedGenre, setSelectedGenre] = useState<string>('All');
   const [searchSourceTab, setSearchSourceTab] = useState<'all' | 'official' | 'youtube'>('all');
   const [guestName, setGuestName] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
   const [guestNote, setGuestNote] = useState('');
   const [isPaying, setIsPaying] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
@@ -366,6 +368,7 @@ export default function MobileSocialHomePage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          email: guestEmail.trim() || undefined,
           amount: activeScannedDj.liveSession.basePrice,
           tip: 0,
           sessionId: activeScannedDj.liveSession.id,
@@ -1318,6 +1321,23 @@ export default function MobileSocialHomePage() {
                             placeholder="Your name or table (optional)"
                             className="w-full h-11 px-3.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl text-[14px] text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-700"
                           />
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <input
+                              type="email"
+                              required
+                              value={guestEmail}
+                              onChange={(e) => setGuestEmail(e.target.value)}
+                              placeholder="Email for receipt & wallet"
+                              className="w-full h-11 px-3.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl text-[14px] text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-700"
+                            />
+                            <input
+                              type="tel"
+                              value={guestPhone}
+                              onChange={(e) => setGuestPhone(e.target.value)}
+                              placeholder="Phone number (optional)"
+                              className="w-full h-11 px-3.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl text-[14px] text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-700"
+                            />
+                          </div>
                           <input
                             type="text"
                             value={guestNote}
