@@ -35,7 +35,6 @@ export const StudioSettingsProfileView: React.FC = () => {
   const [name, setName] = useState(currentDj.name);
   const [handle, setHandle] = useState(currentDj.handle);
   const [bio, setBio] = useState(currentDj.bio || '');
-  const [passcode, setPasscode] = useState(session?.passcode || 'SKY99');
   const [price, setPrice] = useState(session?.basePrice ? session.basePrice.toString() : '5000');
   const [selectedGenres, setSelectedGenres] = useState<string[]>(currentDj.genres || []);
   const [isAccepting, setIsAccepting] = useState(session?.isAcceptingRequests ?? true);
@@ -46,7 +45,6 @@ export const StudioSettingsProfileView: React.FC = () => {
     setName(currentDj.name);
     setHandle(currentDj.handle);
     setBio(currentDj.bio || '');
-    setPasscode(currentDj.liveSession?.passcode || '');
     setPrice(
       currentDj.liveSession?.basePrice
         ? currentDj.liveSession.basePrice.toString()
@@ -54,7 +52,7 @@ export const StudioSettingsProfileView: React.FC = () => {
     );
     setSelectedGenres(currentDj.genres || []);
     setIsAccepting(currentDj.liveSession?.isAcceptingRequests ?? true);
-  }, [currentDj.id, currentDj.name, currentDj.handle, currentDj.liveSession?.basePrice, currentDj.liveSession?.passcode]);
+  }, [currentDj.id, currentDj.name, currentDj.handle, currentDj.liveSession?.basePrice]);
 
   const toggleGenre = (genre: string) => {
     setSelectedGenres((prev) =>
@@ -71,12 +69,10 @@ export const StudioSettingsProfileView: React.FC = () => {
       bio,
       genres: selectedGenres,
       basePrice: parsedPrice,
-      passcode,
     });
     updateDjSessionStatus(isAccepting);
     updateDjSessionDetails({
       basePrice: parsedPrice,
-      passcode,
     });
 
     setSavedNotice('Profile & live set parameters successfully updated!');
@@ -164,22 +160,6 @@ export const StudioSettingsProfileView: React.FC = () => {
               </div>
               <span className="text-[10px] text-[var(--dj-text-faint)] block">
                 Guests can add extra tips on top
-              </span>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[var(--dj-bg-card-subtle)] border border-[var(--dj-border)] space-y-1.5">
-              <label className="text-[11px] font-bold text-[var(--dj-text-secondary)] block">
-                Table Passcode (Optional)
-              </label>
-              <input
-                type="text"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value.toUpperCase())}
-                placeholder="e.g. SKY99"
-                className="w-full px-3 py-2 bg-[var(--dj-input-bg)] border border-[var(--dj-input-border)] rounded-lg text-[13px] text-[var(--dj-text-primary)] font-mono font-bold focus:outline-none focus:border-emerald-500"
-              />
-              <span className="text-[10px] text-[var(--dj-text-faint)] block">
-                Limits requests to guests inside the venue
               </span>
             </div>
           </div>
