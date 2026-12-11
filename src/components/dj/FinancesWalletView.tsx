@@ -751,6 +751,10 @@ export const FinancesWalletView: React.FC = () => {
               )}
 
               {/* Actions */}
+              <p className="text-[11.5px] text-[var(--dj-text-muted)] pt-1">
+                Paystack settles payouts directly to your bank account within 24 hours on business days.
+              </p>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
