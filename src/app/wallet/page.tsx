@@ -33,6 +33,13 @@ function WalletContent() {
   const [isToppingUp, setIsToppingUp] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [topUpSuccess, setTopUpSuccess] = useState(false);
+  const [showWithdrawForm, setShowWithdrawForm] = useState(false);
+  const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [withdrawBank, setWithdrawBank] = useState('');
+  const [withdrawAcct, setWithdrawAcct] = useState('');
+  const [withdrawName, setWithdrawName] = useState('');
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [verifiedRefs, setVerifiedRefs] = useState<Set<string>>(new Set());
 
@@ -390,8 +397,105 @@ function WalletContent() {
         <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-[12px] text-emerald-800 dark:text-emerald-300 flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
           <span>
-            <strong>100% Unspent Balance Guarantee:</strong> Any unused wallet balance stays in your account for subsequent club nights or can be refunded to your card upon request (wallet withdrawals attract a withdrawal charge).
+            <strong>100% Unspent Balance Guarantee:</strong> Any unused wallet balance stays in your account for subsequent club nights or can be refunded to your card upon request (wallet withdrawals attract a <strong>₦100 withdrawal charge</strong> and require Admin approval within <strong>1 business day</strong>).
           </span>
+        </div>
+
+        {/* Wallet Withdrawal Request */}
+        <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Withdraw to Bank Account</h3>
+              <p className="text-xs text-zinc-500">₦100 withdrawal fee • Admin approval takes 1 business day</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowWithdrawForm((p) => !p)}
+              className="h-8 px-3 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-xs font-semibold cursor-pointer"
+            >
+              {showWithdrawForm ? 'Close' : 'Request Withdrawal'}
+            </button>
+          </div>
+
+          {showWithdrawForm && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setIsWithdrawing(true);
+                setWithdrawMsg(null);
+                try {
+                  const res = await fetch('/api/wallet/withdraw', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      amount: Number(withdrawAmount),
+                      bankName: withdrawBank,
+                      accountNumber: withdrawAcct,
+                      accountName: withdrawName,
+                    }),
+                  });
+                  const data = await res.json();
+                  setWithdrawMsg(res.ok ? data.message : data.error || 'Withdrawal failed.');
+                  if (res.ok) {
+                    setWithdrawAmount('');
+                    setWithdrawAcct('');
+                  }
+                } catch {
+                  setWithdrawMsg('Network error submitting withdrawal.');
+                } finally {
+                  setIsWithdrawing(false);
+                }
+              }}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800"
+            >
+              <input
+                type="number"
+                min={500}
+                required
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                placeholder="Amount (min ₦500)"
+                className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+              />
+              <input
+                type="text"
+                required
+                value={withdrawBank}
+                onChange={(e) => setWithdrawBank(e.target.value)}
+                placeholder="Bank Name (e.g. Zenith Bank)"
+                className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+              />
+              <input
+                type="text"
+                required
+                maxLength={10}
+                value={withdrawAcct}
+                onChange={(e) => setWithdrawAcct(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="10-digit Account Number"
+                className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+              />
+              <input
+                type="text"
+                required
+                value={withdrawName}
+                onChange={(e) => setWithdrawName(e.target.value)}
+                placeholder="Account Holder Name"
+                className="h-9 px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+              />
+              <div className="sm:col-span-2 flex items-center justify-between gap-2 pt-1">
+                <span className="text-xs text-emerald-600 dark:text-emerald-400">
+                  {withdrawMsg || (Number(withdrawAmount) >= 500 ? `Net payout after ₦100 fee: ₦${(Number(withdrawAmount) - 100).toLocaleString()}` : '')}
+                </span>
+                <button
+                  type="submit"
+                  disabled={isWithdrawing}
+                  className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {isWithdrawing ? 'Submitting...' : 'Submit Withdrawal'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
 
         {/* Transactions Ledger */}
