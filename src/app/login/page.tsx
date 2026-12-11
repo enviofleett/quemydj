@@ -1363,7 +1363,7 @@ function LoginFormContent() {
                         <input
                           type="number"
                           min={500}
-                          step={500}
+                          step={1}
                           value={djBasePrice}
                           onChange={(e) => setDjBasePrice(e.target.value)}
                           placeholder="5000"

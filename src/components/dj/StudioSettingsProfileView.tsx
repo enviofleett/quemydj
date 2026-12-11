@@ -152,7 +152,7 @@ export const StudioSettingsProfileView: React.FC = () => {
                 <input
                   type="number"
                   min="500"
-                  step="500"
+                  step="1"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
                   className="w-full pl-8 pr-3 py-2 bg-[var(--dj-input-bg)] border border-[var(--dj-input-border)] rounded-lg text-[13px] text-[var(--dj-text-primary)] font-bold focus:outline-none focus:border-emerald-500"
