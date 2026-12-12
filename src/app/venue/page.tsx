@@ -781,7 +781,7 @@ export default function VenueOwnerPortalPage() {
 
                       <div className="text-right flex-shrink-0">
                         <div className="text-xs font-bold text-zinc-900 dark:text-white tabular-nums">
-                          ₦{(req.total || req.amount || 5000).toLocaleString()}
+                          ₦{(req.total || req.amount || 0).toLocaleString()}
                         </div>
                         <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                           +₦{Math.round((req.total || req.amount || 0) * (managedVenue.commissionSplit.venuePercentage / 100)).toLocaleString()} club cut
@@ -1035,13 +1035,15 @@ export default function VenueOwnerPortalPage() {
                             isOnDeck ? 'text-white' : 'text-zinc-900 dark:text-white'
                           }`}
                         >
-                          {djRequests.length || (isOnDeck ? 2 : dj.totalSets || 12)}
+                          {djRequests.length}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1">
                         <Star className={`w-3.5 h-3.5 ${isOnDeck ? 'fill-amber-300 text-amber-300' : 'fill-amber-400 text-amber-400'}`} />
-                        <span className={`font-bold ${isOnDeck ? 'text-white' : 'text-amber-400'}`}>{dj.rating || '5.0'}</span>
+                        <span className={`font-bold ${isOnDeck ? 'text-white' : 'text-amber-400'}`}>
+                          {djRequests.length > 0 && dj.rating ? dj.rating : 'New'}
+                        </span>
                       </div>
                     </div>
                   </div>
