@@ -109,7 +109,7 @@ interface AuthedVenueIdentity {
 
 export default function VenueOwnerPortalPage() {
   const router = useRouter();
-  const { activeVenue, requests, djs, currentUser } = useCueApp();
+  const { activeVenue, requests, djs, refreshDjs, currentUser } = useCueApp();
 
   // State: Authenticated venue identity directly from Supabase Auth & `public.venues`
   const [authedVenue, setAuthedVenue] = useState<AuthedVenueIdentity | null>(null);
@@ -163,7 +163,10 @@ export default function VenueOwnerPortalPage() {
   const [newDjBasePrice, setNewDjBasePrice] = useState(5000);
   const [newDjPasscode, setNewDjPasscode] = useState('');
   const [newDjGenres, setNewDjGenres] = useState('Afrobeats, Amapiano');
+  const [platformCommissionPct, setPlatformCommissionPct] = useState(30);
+  const [newDjVenueShare, setNewDjVenueShare] = useState(20);
   const [isRegisteringDj, setIsRegisteringDj] = useState(false);
+  const [registerDjError, setRegisterDjError] = useState<string | null>(null);
   const [djSuccessNotice, setDjSuccessNotice] = useState<string | null>(null);
 
   // Available banks list
@@ -186,6 +189,22 @@ export default function VenueOwnerPortalPage() {
       .then((data) => {
         if (data.banks && Array.isArray(data.banks) && data.banks.length > 0) {
           setBanksList(data.banks);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/admin/splits/default')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const pct = data?.defaultSplit?.platformPercentage;
+        if (typeof pct === 'number' && pct >= 0 && pct < 100) {
+          setPlatformCommissionPct(pct);
+          const pool = Math.max(0, 100 - pct);
+          setNewDjVenueShare((prev) => Math.min(prev, pool));
+        }
+        const defPrice = data?.defaultSplit?.defaultTrackPrice;
+        if (typeof defPrice === 'number' && defPrice >= 500) {
+          setNewDjBasePrice(defPrice);
         }
       })
       .catch(() => {});
@@ -807,6 +826,14 @@ export default function VenueOwnerPortalPage() {
                 type="button"
                 onClick={() => {
                   setNewDjPasscode('');
+                  setRegisterDjError(null);
+                  const pool = Math.max(0, 100 - platformCommissionPct);
+                  setNewDjVenueShare(
+                    Math.min(
+                      pool,
+                      Math.max(0, managedVenue.commissionSplit?.venuePercentage ?? 20)
+                    )
+                  );
                   setShowRegisterDjModal(true);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-[#27382b] hover:bg-[#1e2c21] text-white text-xs font-bold flex items-center gap-1.5 transition-all border border-[#445d49]/70 shadow-[0_2px_10px_rgba(30,44,33,0.3)] hover:shadow-[0_4px_14px_rgba(30,44,33,0.4)] cursor-pointer shrink-0"
@@ -1585,79 +1612,82 @@ export default function VenueOwnerPortalPage() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!newDjName.trim()) return;
+                setRegisterDjError(null);
+                if (!newDjName.trim()) {
+                  setRegisterDjError('DJ stage name is required.');
+                  return;
+                }
+                if (!newDjEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newDjEmail.trim())) {
+                  setRegisterDjError('Please enter a valid DJ email address to send their invite.');
+                  return;
+                }
+
+                const availablePool = Math.max(0, 100 - platformCommissionPct);
+                if (newDjVenueShare < 0 || newDjVenueShare > availablePool) {
+                  setRegisterDjError(
+                    `Club share must be between 0% and ${availablePool}% (Platform retains ${platformCommissionPct}%).`
+                  );
+                  return;
+                }
+
                 setIsRegisteringDj(true);
-
-                const cleanHandle = newDjHandle.trim()
-                  ? (newDjHandle.startsWith('@') ? newDjHandle : `@${newDjHandle}`)
-                  : `@dj${newDjName.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-
-                const cleanPasscode = newDjPasscode.trim().toUpperCase();
-                const venueDisplayName = managedVenue.name || 'Live Venue';
-
-                const newDjObj = {
-                  id: `dj-${Date.now().toString(36)}`,
-                  name: newDjName.trim(),
-                  handle: cleanHandle,
-                  avatarUrl: '/brand-logo-circle.png',
-                  bannerUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',
-                  bio: `Resident DJ performing at ${venueDisplayName}.`,
-                  genres: newDjGenres.split(',').map((g: string) => g.trim()).filter(Boolean),
-                  rating: 5.0,
-                  totalSets: 0,
-                  currentVenue: {
-                    name: venueDisplayName,
-                    city: managedVenue.city || 'Lagos',
-                    distance: 'Live Booth',
-                    address: managedVenue.address,
-                    lat: 6.4281,
-                    lng: 3.4219,
-                  },
-                  liveSession: {
-                    id: `session-${Date.now()}`,
-                    title: `${newDjName.trim()} Live at ${venueDisplayName}`,
-                    startTime: '10:00 PM',
-                    endTime: '04:00 AM',
-                    isAcceptingRequests: true,
-                    basePrice: Number(newDjBasePrice) || 5000,
-                    serviceFee: 500,
-                    passcode: cleanPasscode,
-                    requestRules: ['Club music policy strictly enforced.', 'Requests are non-refundable once queued.'],
-                  },
-                };
-
                 try {
-                  // Post to server if Supabase is active
-                  await fetch('/api/djs', {
-                    method: 'PATCH',
+                  const res = await fetch('/api/venue/invite-dj', {
+                    method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                      id: newDjObj.id,
-                      name: newDjObj.name,
-                      handle: newDjObj.handle,
-                      genres: newDjObj.genres,
-                      basePrice: newDjObj.liveSession.basePrice,
-                      passcode: newDjObj.liveSession.passcode,
-                      isAcceptingRequests: true,
-                      liveSession: newDjObj.liveSession,
+                      venueId: managedVenue.id,
+                      venueName: managedVenue.name || 'Live Venue',
+                      venueCity: managedVenue.city || 'Lagos',
+                      venueAddress: managedVenue.address || 'Main Lounge',
+                      venueOwnerEmail: managedVenue.email,
+                      djName: newDjName.trim(),
+                      djHandle: newDjHandle.trim(),
+                      djEmail: newDjEmail.trim().toLowerCase(),
+                      basePrice: Number(newDjBasePrice) || 5000,
+                      venueSharePercent: Number(newDjVenueShare),
+                      genres: newDjGenres
+                        .split(',')
+                        .map((g: string) => g.trim())
+                        .filter(Boolean),
                     }),
-                  }).catch(() => {});
+                  });
 
-                  // Update localStorage roster
-                  try {
-                    const existingRaw = localStorage.getItem('cuemydj_djs_prod_v2');
-                    const existingList = existingRaw ? JSON.parse(existingRaw) : djs;
-                    const updatedList = [newDjObj, ...existingList];
-                    localStorage.setItem('cuemydj_djs_prod_v2', JSON.stringify(updatedList));
-                    // Also dispatch storage event so app state refreshes
-                    window.dispatchEvent(new Event('storage'));
-                  } catch {}
+                  const data = await res.json().catch(() => ({}));
+                  if (!res.ok) {
+                    setRegisterDjError(data?.error || 'Could not register and invite DJ.');
+                    return;
+                  }
 
-                  setDjSuccessNotice(`${newDjObj.name} registered successfully!`);
+                  if (data?.split) {
+                    setAuthedVenue((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            commissionSplit: {
+                              venuePercentage: data.split.venuePercentage,
+                              djPercentage: data.split.djPercentage,
+                              platformPercentage: data.split.platformPercentage,
+                            },
+                          }
+                        : prev
+                    );
+                  }
+
+                  await refreshDjs();
+
+                  const splitNote = data?.split
+                    ? ` (${data.split.venuePercentage}% Club / ${data.split.djPercentage}% DJ)`
+                    : '';
+                  setDjSuccessNotice(
+                    `${newDjName.trim()} invited! Login & bank setup email sent to ${newDjEmail.trim().toLowerCase()}${splitNote}.`
+                  );
                   setShowRegisterDjModal(false);
                   setNewDjName('');
                   setNewDjHandle('');
                   setNewDjEmail('');
+                } catch {
+                  setRegisterDjError('Network error while inviting DJ. Please try again.');
                 } finally {
                   setIsRegisteringDj(false);
                 }
@@ -1683,36 +1713,19 @@ export default function VenueOwnerPortalPage() {
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
-                  Handle
-                </label>
-                <input
-                  type="text"
-                  value={newDjHandle}
-                  onChange={(e) => setNewDjHandle(e.target.value)}
-                  placeholder="@djname"
-                  className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
-                  DJ Contact / Invite Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-3.5" />
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
+                    Handle
+                  </label>
                   <input
-                    type="email"
-                    value={newDjEmail}
-                    onChange={(e) => setNewDjEmail(e.target.value)}
-                    placeholder="dj@bookingagency.com"
-                    className="w-full h-10 pl-9 pr-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    type="text"
+                    value={newDjHandle}
+                    onChange={(e) => setNewDjHandle(e.target.value)}
+                    placeholder="@djname"
+                    className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
                     Base Song Rate (₦)
@@ -1721,20 +1734,91 @@ export default function VenueOwnerPortalPage() {
                     type="number"
                     step="1"
                     min="500"
+                    required
                     value={newDjBasePrice}
                     onChange={(e) => setNewDjBasePrice(Number(e.target.value))}
                     className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
-                <div>
-                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
-                    Club Share Cut
-                  </label>
-                  <div className="w-full h-10 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30 flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                    {managedVenue.commissionSplit?.venuePercentage || 20}% Auto-Routed
-                  </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
+                  DJ Contact / Invite Email <span className="text-emerald-600">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-3.5" />
+                  <input
+                    type="email"
+                    required
+                    value={newDjEmail}
+                    onChange={(e) => setNewDjEmail(e.target.value)}
+                    placeholder="dj@email.com (receives login & activation link)"
+                    className="w-full h-10 pl-9 pr-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
                 </div>
               </div>
+
+              {/* VENUE / DJ 70% COMMISSION SPLIT CONTROL */}
+              {(() => {
+                const availablePool = Math.max(0, 100 - platformCommissionPct);
+                const clampedClub = Math.min(availablePool, Math.max(0, Number(newDjVenueShare) || 0));
+                const computedDj = Math.max(0, availablePool - clampedClub);
+                return (
+                  <div className="p-3 rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-zinc-800 dark:text-zinc-200">
+                        Commission Split ({availablePool}% Venue + DJ Pool)
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+                        Platform: {platformCommissionPct}%
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="range"
+                        min={0}
+                        max={availablePool}
+                        step={1}
+                        value={clampedClub}
+                        onChange={(e) => setNewDjVenueShare(Number(e.target.value))}
+                        className="flex-1 accent-emerald-600 cursor-pointer"
+                      />
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          max={availablePool}
+                          step={1}
+                          value={clampedClub}
+                          onChange={(e) => {
+                            const val = Math.min(
+                              availablePool,
+                              Math.max(0, Number(e.target.value) || 0)
+                            );
+                            setNewDjVenueShare(val);
+                          }}
+                          className="w-14 h-8 px-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-mono font-bold text-center text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        />
+                        <span className="text-xs font-bold text-zinc-500">%</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 text-center text-[10.5px] font-mono pt-1">
+                      <div className="py-1 px-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-emerald-200/60 dark:border-emerald-800/60 font-bold text-emerald-700 dark:text-emerald-300">
+                        Club: {clampedClub}%
+                      </div>
+                      <div className="py-1 px-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 font-bold text-zinc-800 dark:text-zinc-200">
+                        DJ: {computedDj}%
+                      </div>
+                      <div className="py-1 px-1.5 rounded-lg bg-zinc-100/80 dark:bg-zinc-800/80 text-zinc-500 dark:text-zinc-400">
+                        QueMyDJ: {platformCommissionPct}%
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
@@ -1749,14 +1833,21 @@ export default function VenueOwnerPortalPage() {
                 />
               </div>
 
+              {registerDjError && (
+                <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-[11px] text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{registerDjError}</span>
+                </div>
+              )}
+
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={isRegisteringDj || !newDjName.trim()}
+                  disabled={isRegisteringDj || !newDjName.trim() || !newDjEmail.trim()}
                   className="w-full h-11 rounded-xl bg-gradient-to-r from-[#27382b] to-[#1e2c21] hover:from-[#314535] hover:to-[#27382b] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer border border-[#445d49]/80 shadow-[0_4px_16px_rgba(30,44,33,0.35)]"
                 >
                   <UserPlus className="w-4 h-4 text-emerald-300" />
-                  <span>{isRegisteringDj ? 'Registering DJ...' : 'Confirm & Activate DJ'}</span>
+                  <span>{isRegisteringDj ? 'Inviting & Activating DJ...' : 'Confirm & Invite DJ'}</span>
                 </button>
               </div>
             </form>

@@ -58,11 +58,17 @@ export async function POST(req: NextRequest) {
 
     const dj = await getDjById(songReq.djId);
     const venue = await findVenueForContext({
+      venueId: songReq.venueId,
       venueName: dj?.currentVenue?.name,
       djId: dj?.id,
     });
 
-    const splitRule = venue?.commissionSplit || getPlatformDefaultCommissionSplit();
+    const platformDefault = getPlatformDefaultCommissionSplit();
+    const splitRule = venue?.commissionSplit || {
+      venuePercentage: 0,
+      djPercentage: platformDefault.djPercentage + platformDefault.venuePercentage,
+      platformPercentage: platformDefault.platformPercentage,
+    };
     const splitBreakdown = calculateCommissionSplit(songReq.total, splitRule, 0);
 
     // Auto-lookup onboarding agent & rev-share % for this DJ
@@ -103,6 +109,7 @@ export async function POST(req: NextRequest) {
       splitBreakdown,
       recipients: {
         djRecipientCode: dj?.paystackRecipientCode,
+        venueRecipientCode: venue?.paystackRecipientCode,
         adminRecipientCode: process.env.PAYSTACK_ADMIN_RECIPIENT_CODE,
         agentRecipientCode,
         agentPercentage,

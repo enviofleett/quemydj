@@ -88,10 +88,16 @@ export function buildPaystackSplitConfig(params: {
   paystackFields: Record<string, unknown>;
   routingMode: 'split_code' | 'dynamic_multi_split' | 'single_subaccount' | 'platform_escrow';
 } {
+  const platformDefault = getPlatformDefaultCommissionSplit();
+  const independentSplit = {
+    venuePercentage: 0,
+    djPercentage: platformDefault.djPercentage + platformDefault.venuePercentage,
+    platformPercentage: platformDefault.platformPercentage,
+  };
   const splitRule =
     params.split && validateCommissionSplit(params.split).valid
       ? params.split
-      : params.venue?.commissionSplit || getPlatformDefaultCommissionSplit();
+      : params.venue?.commissionSplit || independentSplit;
 
   const splitBreakdown = calculateCommissionSplit(params.amountMajor, splitRule, params.tipMajor || 0);
 

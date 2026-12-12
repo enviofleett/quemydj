@@ -40,7 +40,8 @@ interface CueAppContextType {
 
   // DJs and Sessions
   djs: DJ[];
-  currentDj: DJ; // DJ Kofi Beats as active DJ
+  currentDj: DJ;
+  refreshDjs: () => Promise<void>;
   updateDjSessionStatus: (isAccepting: boolean) => void;
   updateDjSessionDetails: (details: Partial<NonNullable<DJ['liveSession']>>) => void;
   updateDjProfile: (updates: {
@@ -1118,6 +1119,20 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const refreshDjs = async () => {
+    try {
+      const res = await fetch('/api/djs');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.source === 'supabase' && Array.isArray(data.djs)) {
+        setDjs(data.djs);
+        try {
+          localStorage.setItem(STORAGE_KEY_DJS, JSON.stringify(data.djs));
+        } catch {}
+      }
+    } catch {}
+  };
+
   const resetDemoData = () => {
     setRequests([]);
     setDjs([]);
@@ -1159,6 +1174,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
         logoutGuest,
         djs,
         currentDj,
+        refreshDjs,
         updateDjSessionStatus,
         updateDjSessionDetails,
         updateDjProfile,

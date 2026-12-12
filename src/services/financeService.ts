@@ -16,8 +16,8 @@ export interface SplitBreakdown {
 
 export const DEFAULT_COMMISSION_SPLIT: VenueCommissionSplit = {
   venuePercentage: 20,
-  djPercentage: 70,
-  platformPercentage: 10,
+  djPercentage: 50,
+  platformPercentage: 30,
 };
 
 let activePlatformDefaultSplit: VenueCommissionSplit = { ...DEFAULT_COMMISSION_SPLIT };
