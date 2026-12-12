@@ -116,21 +116,15 @@ export default function VenueOwnerPortalPage() {
   // State: Time filter for Revenue view ('day' | 'week' | 'month')
   const [timeFilter, setTimeFilter] = useState<'day' | 'week' | 'month'>('day');
 
-  // State: Bank Account & Payout configuration
-  const [savedBank, setSavedBank] = useState<SavedVenueBank>({
-    bankName: 'Guaranty Trust Bank (GTBank)',
-    bankCode: '058',
-    accountNumber: '0124859104',
-    accountName: 'SKYLINE ROOFTOP ENTERPRISES LTD',
-    verified: true,
-  });
+  // State: Bank Account & Payout configuration (blank by default for new venue owners)
+  const [savedBank, setSavedBank] = useState<SavedVenueBank | null>(null);
 
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
   const [isVenueDropdownOpen, setIsVenueDropdownOpen] = useState(false);
   const [bankSearch, setBankSearch] = useState('');
-  const [selectedBankCode, setSelectedBankCode] = useState(savedBank.bankCode);
-  const [accountNumber, setAccountNumber] = useState(savedBank.accountNumber);
-  const [accountName, setAccountName] = useState(savedBank.accountName);
+  const [selectedBankCode, setSelectedBankCode] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [accountName, setAccountName] = useState('');
   const [isResolving, setIsResolving] = useState(false);
   const [bankSaveNotice, setBankSaveNotice] = useState<string | null>(null);
 
@@ -555,7 +549,7 @@ export default function VenueOwnerPortalPage() {
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Resident DJ Roster</h3>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  {djs.length} registered performers for this club
+                  {djs.filter((d) => d.currentVenue?.name === activeVenue.name).length} registered performers for this club
                 </p>
               </div>
               <button
@@ -573,7 +567,9 @@ export default function VenueOwnerPortalPage() {
 
             {/* DJ LIST WITH PREMIUM VIP CARDS */}
             <div className="space-y-3">
-              {djs.map((dj) => {
+              {djs
+                .filter((d) => d.currentVenue?.name === activeVenue.name)
+                .map((dj) => {
                 const isOnDeck = dj.id === activeDj.id;
                 // Calculate DJ-specific request volume and venue commission
                 const djRequests = requests.filter((r) => r.djId === dj.id);
@@ -820,10 +816,12 @@ export default function VenueOwnerPortalPage() {
                   Total Settled to Bank Account
                 </span>
                 <div className="text-3xl font-black text-white tracking-tight tabular-nums mt-0.5 font-mono">
-                  ₦248,500
+                  ₦0
                 </div>
                 <p className="text-[11px] text-white/60 mt-1">
-                  Transferred directly to {savedBank.bankName} ({savedBank.accountNumber.slice(-4)})
+                  {savedBank
+                    ? `Transferred directly to ${savedBank.bankName} (${savedBank.accountNumber.slice(-4)})`
+                    : 'Link your settlement bank account below to receive payouts'}
                 </p>
               </div>
 
@@ -835,7 +833,7 @@ export default function VenueOwnerPortalPage() {
                 </div>
                 <div className="text-right">
                   <span className="text-[10px] text-white/60 uppercase tracking-wider block">Pending Processing</span>
-                  <span className="font-bold text-emerald-300 font-mono mt-0.5 block">₦{venueCut > 0 ? venueCut.toLocaleString() : '14,200'}</span>
+                  <span className="font-bold text-emerald-300 font-mono mt-0.5 block">₦{venueCut.toLocaleString()}</span>
                 </div>
               </div>
             </div>
@@ -859,10 +857,12 @@ export default function VenueOwnerPortalPage() {
               <div className="flex items-center justify-between pt-1">
                 <div>
                   <h4 className="text-sm font-bold text-zinc-900 dark:text-white">
-                    {savedBank.bankName}
+                    {savedBank ? savedBank.bankName : 'No bank account linked'}
                   </h4>
                   <p className="text-xs font-mono font-semibold text-zinc-700 dark:text-zinc-300 mt-0.5">
-                    Account: {savedBank.accountNumber} • {savedBank.accountName}
+                    {savedBank
+                      ? `Account: ${savedBank.accountNumber} • ${savedBank.accountName}`
+                      : 'Click Edit Bank to link your settlement account'}
                   </p>
                 </div>
                 <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -883,40 +883,11 @@ export default function VenueOwnerPortalPage() {
               </div>
 
               <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 rounded-2xl bg-white dark:bg-zinc-900/60 border border-black/[0.08] dark:border-zinc-800/80 shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-hidden">
-                {[
-                  {
-                    id: 'pstk-99120',
-                    date: 'Yesterday, 06:00 AM',
-                    amount: 48200,
-                    reference: 'TRF_ven_9812902',
-                    status: 'Transferred',
-                    period: 'Sunday Night Sets (DJ HyperSonic)'
-                  },
-                  {
-                    id: 'pstk-99119',
-                    date: '17 Nov 2026, 06:00 AM',
-                    amount: 86400,
-                    reference: 'TRF_ven_8829103',
-                    status: 'Transferred',
-                    period: 'Weekend Club Nights (3 DJs)'
-                  },
-                  {
-                    id: 'pstk-99118',
-                    date: '10 Nov 2026, 06:00 AM',
-                    amount: 62000,
-                    reference: 'TRF_ven_7719201',
-                    status: 'Transferred',
-                    period: 'AfroBeats Saturday Special'
-                  },
-                  {
-                    id: 'pstk-99117',
-                    date: '03 Nov 2026, 06:00 AM',
-                    amount: 51900,
-                    reference: 'TRF_ven_6628104',
-                    status: 'Transferred',
-                    period: 'Halloween Club Weekend'
-                  }
-                ].map((payout) => (
+                {([] as Array<{ id: string; date: string; amount: number; reference: string; status: string; period: string }>).length === 0 ? (
+                  <div className="p-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                    No payout records yet. Settled Paystack transfers will appear here automatically.
+                  </div>
+                ) : ([] as Array<{ id: string; date: string; amount: number; reference: string; status: string; period: string }>).map((payout) => (
                   <div key={payout.id} className="p-3.5 flex items-center justify-between hover:bg-zinc-50/50 dark:hover:bg-zinc-800/40 transition-colors">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
@@ -1040,10 +1011,12 @@ export default function VenueOwnerPortalPage() {
 
               <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-700/60 space-y-1">
                 <h4 className="text-xs font-bold text-zinc-900 dark:text-white">
-                  {savedBank.bankName}
+                  {savedBank ? savedBank.bankName : 'No bank account linked'}
                 </h4>
                 <p className="text-xs font-mono font-semibold text-zinc-700 dark:text-zinc-300">
-                  {savedBank.accountNumber} • {savedBank.accountName}
+                  {savedBank
+                    ? `${savedBank.accountNumber} • ${savedBank.accountName}`
+                    : 'Click Manage Bank to link your settlement account'}
                 </p>
                 <p className="text-[10px] text-zinc-400 pt-0.5">
                   Automated direct clearing via Paystack subaccount rails
