@@ -1729,7 +1729,7 @@ export default function VenueOwnerPortalPage() {
                     ? ` (${data.split.venuePercentage}% Club / ${data.split.djPercentage}% DJ)`
                     : '';
                   setDjSuccessNotice(
-                    `${newDjName.trim()} invited! Login & bank setup email sent to ${newDjEmail.trim().toLowerCase()}${splitNote}.`
+                    `${newDjName.trim()} invited! Password-setup magic link sent to ${newDjEmail.trim().toLowerCase()}${splitNote}.`
                   );
                   setShowRegisterDjModal(false);
                   setNewDjName('');

@@ -3,6 +3,26 @@ import crypto from 'crypto';
 import { getSupabaseServiceClient } from '@/services/supabaseClient';
 import { sendQueMyDJEmail } from '@/services/emailService';
 import { getPlatformDefaultCommissionSplit } from '@/services/financeService';
+import { createPasswordResetToken } from '@/utils/passwordResetToken';
+
+function resolveMagicLinkBaseUrl(req: NextRequest): string {
+  const origin = req.nextUrl?.origin;
+  if (process.env.NODE_ENV !== 'production' && origin && /^https?:\/\//i.test(origin)) {
+    return origin.replace(/\/+$/, '');
+  }
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (
+    envUrl &&
+    /^https?:\/\//i.test(envUrl) &&
+    !/localhost|127\.0\.0\.1|\.supabase\.co/i.test(envUrl)
+  ) {
+    return envUrl.replace(/\/+$/, '');
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`;
+  }
+  return 'https://www.quemydj.com';
+}
 
 export async function POST(req: NextRequest) {
   const serviceClient = getSupabaseServiceClient();
@@ -144,10 +164,10 @@ export async function POST(req: NextRequest) {
       { onConflict: 'venue_id' }
     );
 
-    // 3. Create or link the DJ's Supabase Auth account
+    // 3. Create or link the DJ's Supabase Auth account (no temporary password emailed — DJ sets password via magic link)
     let targetUserId = '';
     let isExistingAccount = false;
-    const tempPassword = `QMDJ-${crypto.randomBytes(3).toString('hex').toUpperCase()}!`;
+    const internalBootstrapSecret = `${crypto.randomBytes(24).toString('hex')}!Aa1`;
 
     const { data: listData } = await serviceClient.auth.admin.listUsers({ perPage: 500 });
     const existingAuthUser = (listData?.users || []).find(
@@ -173,7 +193,7 @@ export async function POST(req: NextRequest) {
       const { data: createdAuth, error: createErr } =
         await serviceClient.auth.admin.createUser({
           email: djEmail,
-          password: tempPassword,
+          password: internalBootstrapSecret,
           email_confirm: true,
           user_metadata: {
             role: 'dj',
@@ -253,15 +273,21 @@ export async function POST(req: NextRequest) {
         .eq('id', venueId);
     }
 
-    // 5. Send branded QueMyDJ Invitation Email to the DJ
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.quemydj.com';
-    const loginUrl = `${appUrl}/login?role=dj&redirect=/dj/workstation`;
-
-    const credentialsHtml = isExistingAccount
-      ? `<p style="margin:0 0 8px;font-size:13px;color:#374151;"><strong>Login Email:</strong> ${djEmail}</p>
-         <p style="margin:0;font-size:12px;color:#6b7280;">Use your existing QueMyDJ password to sign in (or click Forgot Password on the login screen).</p>`
-      : `<p style="margin:0 0 6px;font-size:13px;color:#374151;"><strong>Login Email:</strong> ${djEmail}</p>
-         <p style="margin:0;font-size:13px;color:#374151;"><strong>Temporary Password:</strong> <code style="background:#e5e7eb;padding:2px 6px;border-radius:4px;font-weight:700;">${tempPassword}</code></p>`;
+    // 5. Generate 7-day signed magic setup link & send branded QueMyDJ Invitation Email
+    const appUrl = resolveMagicLinkBaseUrl(req);
+    const setupToken = createPasswordResetToken({
+      email: djEmail,
+      userType: 'user',
+      ttlMs: 7 * 24 * 60 * 60 * 1000, // 7 days
+    });
+    const setupParams = new URLSearchParams({
+      mode: 'invite',
+      venue: venueName,
+      token: setupToken,
+      email: djEmail,
+      redirect: '/dj/workstation',
+    });
+    const magicSetupUrl = `${appUrl}/auth/reset-password?${setupParams.toString()}`;
 
     const emailResult = await sendQueMyDJEmail({
       to: djEmail,
@@ -270,20 +296,17 @@ export async function POST(req: NextRequest) {
         <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#059669;margin-bottom:8px;">QueMyDJ Venue Roster Invitation</div>
         <h2 style="margin:0 0 12px;font-size:20px;color:#111827;">Hey ${djName}, you're on the roster at ${venueName}!</h2>
         <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
-          <strong>${venueName}</strong> has added you as an official Resident DJ on <strong>QueMyDJ</strong>. Guests at the venue can scan your booth QR code to request songs and pay live.
+          <strong>${venueName}</strong> has added you as an official Resident DJ on <strong>QueMyDJ</strong>. Tap the magic link below to set up your password and sign straight into your DJ dashboard.
         </p>
-        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
+        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;margin-bottom:20px;">
+          <p style="margin:0 0 6px;font-size:13px;color:#111827;"><strong>Account Email:</strong> ${djEmail}</p>
           <p style="margin:0 0 6px;font-size:13px;color:#111827;"><strong>Booth Handle:</strong> ${cleanHandle}</p>
           <p style="margin:0 0 6px;font-size:13px;color:#111827;"><strong>Base Request Rate:</strong> ₦${resolvedBasePrice.toLocaleString()} / song</p>
           <p style="margin:0;font-size:13px;color:#111827;"><strong>Your Payout Share:</strong> ${djPercentage}% (${venuePercentage}% ${venueName} • ${platformPercentage}% Platform)</p>
         </div>
-        <div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:14px 16px;margin-bottom:20px;">
-          <div style="font-size:12px;font-weight:700;color:#065f46;margin-bottom:8px;">Your DJ Workstation Login</div>
-          ${credentialsHtml}
-        </div>
-        <a href="${loginUrl}" style="display:inline-block;padding:12px 22px;background:#059669;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:14px;">Log In &amp; Link Payout Bank Account →</a>
-        <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#6b7280;">
-          <strong>Important:</strong> Once logged in, open the <strong>Payouts</strong> tab and add your bank account before accepting song requests so Paystack can settle your ${djPercentage}% share automatically.
+        <a href="${magicSetupUrl}" style="display:inline-block;padding:13px 24px;background:#059669;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:14px;">Accept Invite &amp; Set Up Password →</a>
+        <p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#6b7280;">
+          This secure setup link is valid for 7 days. Once inside your DJ Workstation, open the <strong>Payouts</strong> tab and link your bank account so Paystack can settle your ${djPercentage}% share automatically.
         </p>
       </div>`,
     }).catch(() => ({ success: false }));

@@ -12,8 +12,15 @@ function ResetPasswordForm() {
   const searchParams = useSearchParams();
 
   const resetToken = searchParams?.get('token') || '';
+  const isInviteSetup = searchParams?.get('mode') === 'invite';
+  const invitedVenue = searchParams?.get('venue') || '';
   const redirectTarget = searchParams?.get('redirect');
-  const safeRedirect = redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : '/login';
+  const safeRedirect =
+    redirectTarget && redirectTarget.startsWith('/')
+      ? redirectTarget
+      : isInviteSetup
+        ? '/dj/workstation'
+        : '/login';
 
   const [email, setEmail] = useState('');
   const [resolvedUserType, setResolvedUserType] = useState<'admin' | 'user'>(
@@ -134,10 +141,22 @@ function ResetPasswordForm() {
         throw new Error(data.error || 'Failed to update password');
       }
 
+      // Automatically sign the user into Supabase so they enter their dashboard seamlessly
+      let finalDestination = safeRedirect;
+      if (supabase && email && resolvedUserType !== 'admin') {
+        const { error: signInErr } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password: newPassword,
+        });
+        if (signInErr && isInviteSetup) {
+          finalDestination = `/login?role=dj&redirect=${encodeURIComponent(safeRedirect)}`;
+        }
+      }
+
       setSuccess(true);
       setTimeout(() => {
-        router.push(safeRedirect);
-      }, 2000);
+        router.push(finalDestination);
+      }, 1500);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'An error occurred while updating your password';
       setError(msg);
@@ -174,19 +193,31 @@ function ResetPasswordForm() {
         </div>
 
         {/* Title */}
-        <div className="space-y-1">
+        <div className="space-y-1.5">
+          {isInviteSetup && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold border border-emerald-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span>QueMyDJ Resident DJ Invitation</span>
+            </div>
+          )}
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-zinc-950">
-            Set Your New Password
+            {isInviteSetup ? 'Set Up Your Password' : 'Set Your New Password'}
           </h1>
           <p className="text-xs text-zinc-500 leading-relaxed">
-            Please enter and confirm your new secure password below to regain full access to your account.
+            {isInviteSetup
+              ? invitedVenue
+                ? `Welcome to ${invitedVenue} on QueMyDJ! Create your password below to activate your DJ account and enter your dashboard.`
+                : 'Create your secure password below to activate your DJ account and enter your dashboard.'
+              : 'Please enter and confirm your new secure password below to regain full access to your account.'}
           </p>
         </div>
 
         {isVerifyingToken ? (
           <div className="py-8 text-center space-y-2">
             <Loader2 className="w-6 h-6 animate-spin text-emerald-600 mx-auto" />
-            <p className="text-xs text-zinc-500">Verifying reset link...</p>
+            <p className="text-xs text-zinc-500">
+              {isInviteSetup ? 'Verifying invitation link...' : 'Verifying reset link...'}
+            </p>
           </div>
         ) : success ? (
           <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-3 animate-in fade-in zoom-in-95 duration-200">
@@ -194,16 +225,20 @@ function ResetPasswordForm() {
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h2 className="text-sm font-bold text-emerald-950">Password Updated Successfully!</h2>
+              <h2 className="text-sm font-bold text-emerald-950">
+                {isInviteSetup ? 'Password Set & Account Activated!' : 'Password Updated Successfully!'}
+              </h2>
               <p className="text-xs text-emerald-700">
-                Your new password is now active. Redirecting you to sign in...
+                {isInviteSetup
+                  ? 'Signing you straight into your DJ Workstation...'
+                  : 'Your new password is now active. Redirecting you...'}
               </p>
             </div>
             <Link
               href={safeRedirect}
               className="inline-flex items-center justify-center gap-1.5 w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all shadow-xs"
             >
-              Go to Sign In Now <ArrowRight className="w-4 h-4" />
+              {isInviteSetup ? 'Enter DJ Dashboard Now' : 'Continue Now'} <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         ) : (
@@ -295,11 +330,13 @@ function ResetPasswordForm() {
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Updating Password...
+                  <Loader2 className="w-4 h-4 animate-spin" />{' '}
+                  {isInviteSetup ? 'Activating Account...' : 'Updating Password...'}
                 </>
               ) : (
                 <>
-                  <KeyRound className="w-4 h-4" /> Save New Password
+                  <KeyRound className="w-4 h-4" />{' '}
+                  {isInviteSetup ? 'Set Password & Open Dashboard' : 'Save New Password'}
                 </>
               )}
             </button>
