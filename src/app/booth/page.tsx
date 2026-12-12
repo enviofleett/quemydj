@@ -1338,13 +1338,18 @@ export default function MobileSocialHomePage() {
                               className="w-full h-11 px-3.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl text-[14px] text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-700"
                             />
                           </div>
-                          <input
-                            type="text"
-                            value={guestNote}
-                            onChange={(e) => setGuestNote(e.target.value)}
-                            placeholder="Add a dedication or note for the DJ (optional)"
-                            className="w-full h-11 px-3.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl text-[14px] text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-700"
-                          />
+                          <div className="space-y-1.5 pt-1">
+                            <label className="text-[12px] font-semibold text-zinc-700 dark:text-zinc-300 block">
+                              Shoutout / Dedication for the DJ <span className="text-zinc-400 font-normal">(Optional)</span>
+                            </label>
+                            <input
+                              type="text"
+                              value={guestNote}
+                              onChange={(e) => setGuestNote(e.target.value)}
+                              placeholder="e.g. Happy Birthday Tunde! Shoutout to VIP Table 4"
+                              className="w-full h-11 px-3.5 bg-zinc-100 dark:bg-zinc-900 border border-transparent dark:border-zinc-800 rounded-xl text-[14px] text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:bg-white dark:focus:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-700"
+                            />
+                          </div>
                         </div>
 
                         <div className="flex items-center justify-between text-[12px] text-zinc-500 dark:text-zinc-400 pt-0.5">
