@@ -113,6 +113,19 @@ export async function GET() {
     }
 
     const mapped = (data || []).map((row) => mapDbRowToDj(row as DbDjRow));
+    try {
+      const { data: authUsers } = await client.auth.admin.listUsers({ perPage: 500 });
+      if (authUsers?.users) {
+        const emailById = new Map<string, string>();
+        for (const u of authUsers.users) {
+          if (u.id && u.email) emailById.set(u.id, u.email);
+        }
+        for (const dj of mapped as Array<ReturnType<typeof mapDbRowToDj> & { email?: string }>) {
+          const email = emailById.get(dj.id);
+          if (email) dj.email = email;
+        }
+      }
+    } catch {}
     return NextResponse.json({ djs: mapped, source: 'supabase' });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to fetch DJs';
