@@ -92,7 +92,7 @@ function NairaIcon({ className = 'w-5 h-5' }: { className?: string }) {
 
 export default function VenueOwnerPortalPage() {
   const router = useRouter();
-  const { venues, activeVenue, setActiveVenueId, requests, djs, themeMode, toggleThemeMode } = useCueApp();
+  const { venues, activeVenue, setActiveVenueId, requests, djs, currentUser, themeMode, toggleThemeMode } = useCueApp();
 
   // Active resident DJ for this venue
   const activeDj =
@@ -965,7 +965,7 @@ export default function VenueOwnerPortalPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-base text-white tracking-tight">
-                      {activeVenue.name}
+                      {currentUser?.isRegistered ? currentUser.name : activeVenue.name}
                     </h3>
                     <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-300 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
                       <ShieldCheck className="w-2.5 h-2.5" />
@@ -981,11 +981,15 @@ export default function VenueOwnerPortalPage() {
               <div className="relative z-10 grid grid-cols-2 gap-2 pt-3 border-t border-white/15 text-xs">
                 <div>
                   <span className="text-[10px] text-white/60 uppercase tracking-wider block font-medium">Operator Portal ID</span>
-                  <span className="font-mono font-bold text-white mt-0.5 block">{activeVenue.id}</span>
+                  <span className="font-mono font-bold text-white mt-0.5 block">
+                    {currentUser?.isRegistered ? currentUser.id.slice(0, 12) : activeVenue.id}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[10px] text-white/60 uppercase tracking-wider block font-medium">Assigned Subaccount</span>
-                  <span className="font-mono font-bold text-emerald-300 mt-0.5 block">ACCT_VEN_{activeVenue.id.slice(-4).toUpperCase()}</span>
+                  <span className="font-mono font-bold text-emerald-300 mt-0.5 block">
+                    {activeVenue.paystackSubaccountCode || 'Not configured'}
+                  </span>
                 </div>
               </div>
             </div>
