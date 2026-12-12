@@ -40,14 +40,14 @@ export default function LandingPage() {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 sm:gap-4 mb-10 sm:mb-14">
                   <Link
                     href="/booth"
-                    className="inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#11110F] text-[#F4F1EA] hover:bg-[#C7F464] hover:text-[#11110F] border border-[#11110F] font-[family-name:var(--font-dm-mono)] text-xs sm:text-sm uppercase tracking-[0.14em] font-medium transition-colors"
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#11110F] text-[#F4F1EA] hover:bg-[#C7F464] hover:text-[#11110F] border border-[#11110F] text-xs sm:text-sm uppercase tracking-[0.14em] font-semibold transition-colors"
                   >
                     <span>FIND A LIVE DJ</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
                     href="/dj/workstation"
-                    className="inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#EAE7DE] text-[#11110F] hover:bg-[#11110F] hover:text-[#F4F1EA] border border-[#11110F] font-[family-name:var(--font-dm-mono)] text-xs sm:text-sm uppercase tracking-[0.14em] font-medium transition-colors"
+                    className="inline-flex items-center justify-center gap-2.5 px-7 py-4 bg-[#EAE7DE] text-[#11110F] hover:bg-[#11110F] hover:text-[#F4F1EA] border border-[#11110F] text-xs sm:text-sm uppercase tracking-[0.14em] font-semibold transition-colors"
                   >
                     <span>I&apos;M A DJ</span>
                     <ArrowUpRight className="w-4 h-4" />
@@ -57,15 +57,15 @@ export default function LandingPage() {
 
               {/* Three Small Editorial Indicators */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 border-t border-[#DAD8D0]">
-                <div className="font-[family-name:var(--font-dm-mono)] text-xs tracking-[0.08em] text-[#11110F]">
+                <div className="text-xs font-medium tracking-[0.04em] text-[#11110F]">
                   <span className="text-[#77766E] mr-2">01 —</span>
                   Connect at the venue
                 </div>
-                <div className="font-[family-name:var(--font-dm-mono)] text-xs tracking-[0.08em] text-[#11110F]">
+                <div className="text-xs font-medium tracking-[0.04em] text-[#11110F]">
                   <span className="text-[#77766E] mr-2">02 —</span>
                   Influence the playlist
                 </div>
-                <div className="font-[family-name:var(--font-dm-mono)] text-xs tracking-[0.08em] text-[#11110F]">
+                <div className="text-xs font-medium tracking-[0.04em] text-[#11110F]">
                   <span className="text-[#77766E] mr-2">03 —</span>
                   Hear your track drop
                 </div>
