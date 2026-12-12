@@ -1125,13 +1125,13 @@ export default function VenueOwnerPortalPage() {
               {/* Speaker diaphragm ambient background */}
               <div className="absolute -top-10 -right-10 w-44 h-44 rounded-full bg-emerald-400/[0.08] blur-2xl pointer-events-none" />
 
-              <div className="relative z-10 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/15 text-white border border-white/20 backdrop-blur-sm shadow-sm">
-                  <BadgeCheck className="w-3 h-3 text-emerald-300" />
+              <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/15 text-white border border-white/20 backdrop-blur-sm shadow-sm whitespace-nowrap">
+                  <BadgeCheck className="w-3 h-3 text-emerald-300 shrink-0" />
                   Direct Paystack Clearing
                 </span>
-                <span className="text-[11px] font-mono text-white/70">
-                  Weekly Automated Payouts
+                <span className="text-[11px] font-mono text-white/70 whitespace-nowrap">
+                  Weekly Auto-Payouts
                 </span>
               </div>
 
