@@ -201,14 +201,16 @@ export default function VenueOwnerPortalPage() {
       };
       let subaccountCode: string | undefined;
       try {
-        const subRes = await fetch('/api/paystack/subaccount', {
+        const subRes = await fetch('/api/paystack/recipient', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            name: (currentUser?.isRegistered ? currentUser.name : activeVenue.name) || accountName,
             businessName: (currentUser?.isRegistered ? currentUser.name : activeVenue.name) || accountName,
             bankCode: selectedBankCode,
             accountNumber,
             percentageCharge: 0,
+            type: 'venue',
             email: currentUser?.phoneOrEmail || undefined,
           }),
         });
