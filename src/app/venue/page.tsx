@@ -160,6 +160,7 @@ export default function VenueOwnerPortalPage() {
   const [newDjName, setNewDjName] = useState('');
   const [newDjHandle, setNewDjHandle] = useState('');
   const [newDjEmail, setNewDjEmail] = useState('');
+  const [newDjPhone, setNewDjPhone] = useState('');
   const [newDjBasePrice, setNewDjBasePrice] = useState(5000);
   const [newDjPasscode, setNewDjPasscode] = useState('');
   const [newDjGenres, setNewDjGenres] = useState('Afrobeats, Amapiano');
@@ -1691,6 +1692,7 @@ export default function VenueOwnerPortalPage() {
                       djName: newDjName.trim(),
                       djHandle: newDjHandle.trim(),
                       djEmail: newDjEmail.trim().toLowerCase(),
+                      djPhone: newDjPhone.trim(),
                       basePrice: Number(newDjBasePrice) || 5000,
                       venueSharePercent: Number(newDjVenueShare),
                       genres: newDjGenres
@@ -1733,6 +1735,7 @@ export default function VenueOwnerPortalPage() {
                   setNewDjName('');
                   setNewDjHandle('');
                   setNewDjEmail('');
+                  setNewDjPhone('');
                 } catch {
                   setRegisterDjError('Network error while inviting DJ. Please try again.');
                 } finally {
@@ -1789,19 +1792,34 @@ export default function VenueOwnerPortalPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
-                  DJ Contact / Invite Email <span className="text-emerald-600">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-3.5" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
+                    DJ Contact / Invite Email <span className="text-emerald-600">*</span>
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-3.5" />
+                    <input
+                      type="email"
+                      required
+                      value={newDjEmail}
+                      onChange={(e) => setNewDjEmail(e.target.value)}
+                      placeholder="dj@email.com"
+                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
+                    DJ Phone Number
+                  </label>
                   <input
-                    type="email"
-                    required
-                    value={newDjEmail}
-                    onChange={(e) => setNewDjEmail(e.target.value)}
-                    placeholder="dj@email.com (receives login & activation link)"
-                    className="w-full h-10 pl-9 pr-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    type="tel"
+                    value={newDjPhone}
+                    onChange={(e) => setNewDjPhone(e.target.value)}
+                    placeholder="e.g. +234 803 000 0000"
+                    className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
               </div>

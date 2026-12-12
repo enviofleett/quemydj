@@ -116,13 +116,24 @@ export async function GET() {
     try {
       const { data: authUsers } = await client.auth.admin.listUsers({ perPage: 500 });
       if (authUsers?.users) {
-        const emailById = new Map<string, string>();
+        const contactById = new Map<string, { email?: string; phone?: string }>();
         for (const u of authUsers.users) {
-          if (u.id && u.email) emailById.set(u.id, u.email);
+          if (!u.id) continue;
+          const metaPhone =
+            typeof u.user_metadata?.phone === 'string' && u.user_metadata.phone.trim()
+              ? u.user_metadata.phone.trim()
+              : u.phone || undefined;
+          contactById.set(u.id, {
+            email: u.email || undefined,
+            phone: metaPhone,
+          });
         }
-        for (const dj of mapped as Array<ReturnType<typeof mapDbRowToDj> & { email?: string }>) {
-          const email = emailById.get(dj.id);
-          if (email) dj.email = email;
+        for (const dj of mapped as Array<
+          ReturnType<typeof mapDbRowToDj> & { email?: string; phone?: string }
+        >) {
+          const contact = contactById.get(dj.id);
+          if (contact?.email) dj.email = contact.email;
+          if (contact?.phone) dj.phone = contact.phone;
         }
       }
     } catch {}

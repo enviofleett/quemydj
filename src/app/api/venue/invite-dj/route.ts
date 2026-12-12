@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
       djName?: string;
       djHandle?: string;
       djEmail?: string;
+      djPhone?: string;
       basePrice?: number;
       venueSharePercent?: number;
       genres?: string[] | string;
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
 
     const djName = String(body.djName || '').trim();
     const djEmail = String(body.djEmail || '').trim().toLowerCase();
+    const djPhone = String(body.djPhone || '').trim();
 
     if (!venueId) {
       return NextResponse.json(
@@ -160,6 +162,7 @@ export async function POST(req: NextRequest) {
           ...(existingAuthUser.user_metadata || {}),
           role: 'dj',
           name: djName,
+          ...(djPhone ? { phone: djPhone } : {}),
           basePrice: resolvedBasePrice,
           genres: resolvedGenres.length > 0 ? resolvedGenres : ['Afrobeats', 'Amapiano'],
           venueId,
@@ -175,6 +178,7 @@ export async function POST(req: NextRequest) {
           user_metadata: {
             role: 'dj',
             name: djName,
+            ...(djPhone ? { phone: djPhone } : {}),
             basePrice: resolvedBasePrice,
             genres: resolvedGenres.length > 0 ? resolvedGenres : ['Afrobeats', 'Amapiano'],
             venueId,
@@ -298,6 +302,7 @@ export async function POST(req: NextRequest) {
         name: djName,
         handle: cleanHandle,
         email: djEmail,
+        ...(djPhone ? { phone: djPhone } : {}),
         basePrice: resolvedBasePrice,
         genres: resolvedGenres,
         venueName,
