@@ -162,6 +162,32 @@ const EMPTY_DJ_PLACEHOLDER: DJ = {
   },
 };
 
+const EMPTY_VENUE_PLACEHOLDER: ClubVenue = {
+  id: '',
+  name: '',
+  slug: '',
+  address: '',
+  city: 'Lagos',
+  coverImage: '',
+  ownerName: '',
+  ownerEmail: '',
+  ownerPhone: '',
+  bankDetails: {
+    bankName: '',
+    accountNumber: '',
+    accountName: '',
+  },
+  commissionSplit: {
+    venuePercentage: 20,
+    djPercentage: 50,
+    platformPercentage: 30,
+  },
+  status: 'active',
+  rating: 5.0,
+  totalRevenueGenerated: 0,
+  totalCommissionPaid: 0,
+};
+
 export function CueAppProvider({ children }: { children: React.ReactNode }) {
   const [themeMode, setThemeModeState] = useState<'dark' | 'light'>('dark');
   const [userRole, setUserRoleState] = useState<'guest' | 'dj'>('guest');
@@ -173,9 +199,9 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
   const [djLibrary, setDjLibrary] = useState<Song[]>([]);
   const [currentUser, setCurrentUser] = useState<GuestUser>(ANONYMOUS_GUEST);
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
-  const [venues, setVenues] = useState<ClubVenue[]>(INITIAL_VENUES);
+  const [venues, setVenues] = useState<ClubVenue[]>([]);
   const [disputes, setDisputes] = useState<DisputeRecord[]>([]);
-  const [activeVenueId, setActiveVenueIdState] = useState<string>('venue-skyline');
+  const [activeVenueId, setActiveVenueIdState] = useState<string>('');
 
   // Ensure newly registered/logged-in DJs are fetched immediately if not yet in `djs`
   useEffect(() => {
@@ -198,7 +224,7 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
   const currentDj = authenticatedDjId
     ? djs.find((d) => d.id === authenticatedDjId) || authenticatedDjFallback || EMPTY_DJ_PLACEHOLDER
     : djs[0] || EMPTY_DJ_PLACEHOLDER;
-  const activeVenue = venues.find((v) => v.id === activeVenueId) || venues[0];
+  const activeVenue = venues.find((v) => v.id === activeVenueId) || venues[0] || EMPTY_VENUE_PLACEHOLDER;
 
   // Sync persisted state after client hydration so SSR and initial client render match 100%
   useEffect(() => {
@@ -282,6 +308,16 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
       }
     }).catch((e) => console.warn('IndexedDB load notice:', e));
 
+    // Load real registered venues from Supabase (/api/venue)
+    fetch('/api/venue')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((vData) => {
+        if (!cancelled && Array.isArray(vData?.venues)) {
+          setVenues(vData.venues);
+        }
+      })
+      .catch(() => {});
+
     // Load real registered DJs from Supabase (/api/djs)
     fetch('/api/djs')
       .then((res) => (res.ok ? res.json() : null))
@@ -344,6 +380,9 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem(STORAGE_KEY_ROLE, 'dj');
           } catch {}
         } else {
+          if (role === 'venue') {
+            setActiveVenueIdState(u.id);
+          }
           setCurrentUser((prev) => {
             const updated: GuestUser = {
               ...prev,
@@ -404,6 +443,17 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
               })
               .catch(() => {});
           } else {
+            if (role === 'venue') {
+              setActiveVenueIdState(u.id);
+              fetch('/api/venue')
+                .then((res) => (res.ok ? res.json() : null))
+                .then((vData) => {
+                  if (!cancelled && Array.isArray(vData?.venues)) {
+                    setVenues(vData.venues);
+                  }
+                })
+                .catch(() => {});
+            }
             setCurrentUser((prev) => {
               const updated: GuestUser = {
                 ...prev,
@@ -1070,10 +1120,10 @@ export function CueAppProvider({ children }: { children: React.ReactNode }) {
 
   const resetDemoData = () => {
     setRequests([]);
-    setDjs(MOCK_DJS);
+    setDjs([]);
     setDjLibrary([]);
-    setVenues(INITIAL_VENUES);
-    setDisputes(INITIAL_DISPUTES);
+    setVenues([]);
+    setDisputes([]);
     try {
       localStorage.removeItem(STORAGE_KEY_REQUESTS);
       localStorage.removeItem(STORAGE_KEY_DJS);

@@ -92,25 +92,27 @@ function NairaIcon({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
+interface AuthedVenueIdentity {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
+  email: string;
+  commissionSplit: {
+    venuePercentage: number;
+    djPercentage: number;
+    platformPercentage: number;
+  };
+  paystackSubaccountCode?: string;
+  paystackRecipientCode?: string;
+}
+
 export default function VenueOwnerPortalPage() {
   const router = useRouter();
-  const { venues, activeVenue, setActiveVenueId, requests, djs, currentUser, themeMode, toggleThemeMode } = useCueApp();
+  const { activeVenue, requests, djs, currentUser } = useCueApp();
 
-  // Active resident DJ for this venue
-  const activeDj =
-    djs.find((d) => d.id === activeVenue.activeDjId) ||
-    djs[0] || {
-      id: 'dj-fallback',
-      name: 'Resident DJ',
-      handle: '@resident',
-      avatarUrl:
-        '/brand-logo-circle.png',
-      liveSession: {
-        id: 'session-skyline',
-        passcode: 'SKY99',
-        basePrice: 5000,
-      },
-    };
+  // State: Authenticated venue identity directly from Supabase Auth & `public.venues`
+  const [authedVenue, setAuthedVenue] = useState<AuthedVenueIdentity | null>(null);
 
   // State: Navigation tabs
   const [activeTab, setActiveTab] = useState<'revenue' | 'djs' | 'settlement' | 'settings'>('revenue');
@@ -122,7 +124,6 @@ export default function VenueOwnerPortalPage() {
   const [savedBank, setSavedBank] = useState<SavedVenueBank | null>(null);
 
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
-  const [isVenueDropdownOpen, setIsVenueDropdownOpen] = useState(false);
   const [bankSearch, setBankSearch] = useState('');
   const [selectedBankCode, setSelectedBankCode] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
@@ -178,7 +179,7 @@ export default function VenueOwnerPortalPage() {
     { name: 'Stanbic IBTC Bank', code: '221', slug: 'stanbic-ibtc' },
   ]);
 
-  // Load banks list dynamically and hydrate saved venue payout bank from Supabase
+  // Load banks list dynamically and hydrate venue identity + saved payout bank from Supabase
   useEffect(() => {
     fetch('/api/paystack/banks')
       .then((res) => res.json())
@@ -190,60 +191,171 @@ export default function VenueOwnerPortalPage() {
       .catch(() => {});
 
     let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+
+    const hydrateFromUser = async (u: {
+      id: string;
+      email?: string;
+      user_metadata?: Record<string, unknown>;
+    }) => {
+      if (cancelled) return;
+      const meta = u.user_metadata || {};
+      const fallbackName =
+        (typeof meta.name === 'string' && meta.name.trim()) ||
+        (u.email ? u.email.split('@')[0] : '') ||
+        'My Venue';
+      const fallbackCity =
+        (typeof meta.city === 'string' && meta.city.trim()) || 'Lagos';
+
+      setAuthedVenue((prev) => ({
+        id: u.id,
+        name: prev?.name || fallbackName,
+        city: prev?.city || fallbackCity,
+        address: prev?.address || '',
+        email: u.email || prev?.email || '',
+        commissionSplit: prev?.commissionSplit || {
+          venuePercentage: 20,
+          djPercentage: 50,
+          platformPercentage: 30,
+        },
+        paystackSubaccountCode: prev?.paystackSubaccountCode,
+        paystackRecipientCode: prev?.paystackRecipientCode,
+      }));
+
+      const metaBank = meta.venue_payout_bank as SavedVenueBank | undefined;
+      if (metaBank && metaBank.accountNumber) {
+        setSavedBank(metaBank);
+      }
+
+      // Hydrate from `public.venues` record in Supabase
+      try {
+        const vRes = await fetch(`/api/venue?venueId=${encodeURIComponent(u.id)}`);
+        if (vRes.ok && !cancelled) {
+          const vData = await vRes.json();
+          const row = Array.isArray(vData?.venues) ? vData.venues[0] : null;
+          if (row) {
+            setAuthedVenue({
+              id: u.id,
+              name: row.name || fallbackName,
+              city: row.city || fallbackCity,
+              address: row.address || '',
+              email: row.ownerEmail || u.email || '',
+              commissionSplit: row.commissionSplit || {
+                venuePercentage: 20,
+                djPercentage: 50,
+                platformPercentage: 30,
+              },
+              paystackSubaccountCode: row.paystackSubaccountCode || undefined,
+              paystackRecipientCode: row.paystackRecipientCode || undefined,
+            });
+            if (row.bankDetails?.accountNumber || row.paystackSubaccountCode) {
+              setSavedBank((prev) => ({
+                bankName: prev?.bankName || row.bankDetails?.bankName || 'Verified Bank',
+                bankCode: prev?.bankCode || row.bankDetails?.bankCode || '',
+                accountNumber: prev?.accountNumber || row.bankDetails?.accountNumber || '',
+                accountName: prev?.accountName || row.bankDetails?.accountName || '',
+                verified: true,
+                subaccountCode: prev?.subaccountCode || row.paystackSubaccountCode || undefined,
+                recipientCode: prev?.recipientCode || row.paystackRecipientCode || undefined,
+              }));
+            }
+          }
+        }
+      } catch {}
+    };
+
     (async () => {
       try {
         const { getSupabaseClient } = await import('@/services/supabaseClient');
         const supabase = getSupabaseClient();
         if (!supabase) return;
         const { data } = await supabase.auth.getUser();
-        const u = data?.user;
-        if (!u || cancelled) return;
-
-        const metaBank = u.user_metadata?.venue_payout_bank as SavedVenueBank | undefined;
-        if (metaBank && metaBank.accountNumber) {
-          setSavedBank(metaBank);
+        if (data?.user && !cancelled) {
+          await hydrateFromUser(data.user);
         }
-
-        // Also check `public.venues` record in case subaccountCode was provisioned there
-        const vRes = await fetch(`/api/venue?venueId=${encodeURIComponent(u.id)}`);
-        if (vRes.ok && !cancelled) {
-          const vData = await vRes.json();
-          const row = Array.isArray(vData?.venues) ? vData.venues[0] : null;
-          if (row && (row.bankDetails?.accountNumber || row.paystackSubaccountCode)) {
-            setSavedBank((prev) => ({
-              bankName: prev?.bankName || row.bankDetails?.bankName || 'Verified Bank',
-              bankCode: prev?.bankCode || row.bankDetails?.bankCode || '',
-              accountNumber: prev?.accountNumber || row.bankDetails?.accountNumber || '',
-              accountName: prev?.accountName || row.bankDetails?.accountName || '',
-              verified: true,
-              subaccountCode: prev?.subaccountCode || row.paystackSubaccountCode || undefined,
-              recipientCode: prev?.recipientCode || row.paystackRecipientCode || undefined,
-            }));
+        const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+          if (session?.user && !cancelled) {
+            hydrateFromUser(session.user);
           }
-        }
+        });
+        unsubscribe = () => sub.subscription.unsubscribe();
       } catch {}
     })();
 
     return () => {
       cancelled = true;
+      if (unsubscribe) unsubscribe();
     };
-  }, [currentUser?.id]);
+  }, []);
 
-  // Filter requests based on time filter
-  const venueRequests = requests.filter(
-    (r) => r.venueName.toLowerCase().includes(activeVenue.name.toLowerCase()) || r.djId === activeDj.id
-  );
+  // Resolved managed venue for the logged-in venue operator (zero hardcoded mock venues)
+  const managedVenue = {
+    id: authedVenue?.id || (currentUser?.isRegistered ? currentUser.id : activeVenue.id),
+    name:
+      authedVenue?.name ||
+      (currentUser?.isRegistered ? currentUser.name : activeVenue.name) ||
+      '',
+    city: authedVenue?.city || activeVenue.city || 'Lagos',
+    address: authedVenue?.address || activeVenue.address || '',
+    email: authedVenue?.email || currentUser?.phoneOrEmail || '',
+    commissionSplit: authedVenue?.commissionSplit ||
+      activeVenue.commissionSplit || {
+        venuePercentage: 20,
+        djPercentage: 50,
+        platformPercentage: 30,
+      },
+    paystackSubaccountCode:
+      savedBank?.subaccountCode ||
+      savedBank?.recipientCode ||
+      authedVenue?.paystackSubaccountCode ||
+      activeVenue.paystackSubaccountCode,
+  };
 
-  // Time filter multipliers / mock slicing for realistic analytics
-  const timeFactor = timeFilter === 'day' ? 1 : timeFilter === 'week' ? 4.8 : 18.5;
-  const rawTotalSpend = venueRequests.reduce((acc, r) => acc + (r.total || 0), 0);
-  const totalGrossSpend = Math.round(rawTotalSpend * timeFactor);
+  // Resident DJs belonging strictly to this venue
+  const venueDjs = managedVenue.name
+    ? djs.filter(
+        (d) =>
+          Boolean(d.currentVenue?.name) &&
+          d.currentVenue.name.trim().toLowerCase() === managedVenue.name.trim().toLowerCase()
+      )
+    : [];
 
-  const venueCut = Math.round(totalGrossSpend * (activeVenue.commissionSplit.venuePercentage / 100));
-  const djCut = Math.round(totalGrossSpend * (activeVenue.commissionSplit.djPercentage / 100));
-  const platformFee = Math.round(totalGrossSpend * (activeVenue.commissionSplit.platformPercentage / 100));
+  // Active resident DJ on deck for this venue (null if none registered yet)
+  const activeDj =
+    venueDjs.find((d) => d.liveSession?.isAcceptingRequests) || venueDjs[0] || null;
 
-  const totalRequestsCount = Math.round(venueRequests.length * timeFactor);
+  // Real requests belonging strictly to this venue or its resident DJs, filtered by real time window
+  const venueDjIds = new Set(venueDjs.map((d) => d.id));
+  const nowMs = Date.now();
+  const windowMs =
+    timeFilter === 'day'
+      ? 24 * 60 * 60 * 1000
+      : timeFilter === 'week'
+        ? 7 * 24 * 60 * 60 * 1000
+        : 30 * 24 * 60 * 60 * 1000;
+
+  const venueRequests = requests.filter((r) => {
+    const belongsToVenue =
+      (managedVenue.id && r.venueId === managedVenue.id) ||
+      (managedVenue.name &&
+        Boolean(r.venueName) &&
+        r.venueName.trim().toLowerCase() === managedVenue.name.trim().toLowerCase()) ||
+      venueDjIds.has(r.djId);
+    if (!belongsToVenue) return false;
+    const createdMs = r.createdAt ? new Date(r.createdAt).getTime() : nowMs;
+    return Number.isNaN(createdMs) ? true : nowMs - createdMs <= windowMs;
+  });
+
+  const totalGrossSpend = venueRequests.reduce((acc, r) => acc + (r.total || r.amount || 0), 0);
+  const venueCut = Math.round(totalGrossSpend * (managedVenue.commissionSplit.venuePercentage / 100));
+  const djCut = Math.round(totalGrossSpend * (managedVenue.commissionSplit.djPercentage / 100));
+  const platformFee = Math.round(totalGrossSpend * (managedVenue.commissionSplit.platformPercentage / 100));
+  const totalRequestsCount = venueRequests.length;
+  const playedRequestsCount = venueRequests.filter((r) => r.status === 'played').length;
+  const fulfillmentText =
+    totalRequestsCount === 0
+      ? '—'
+      : `${Math.round((playedRequestsCount / totalRequestsCount) * 100)}%`;
 
   // Handle bank resolution & save
   const handleResolveAndSaveBank = async (e: React.FormEvent) => {
@@ -280,10 +392,8 @@ export default function VenueOwnerPortalPage() {
           bankName: bank.name,
           accountNumber,
           accountName: accountName.trim(),
-          businessName:
-            (currentUser?.isRegistered ? currentUser.name : activeVenue.name) ||
-            accountName.trim(),
-          email: currentUser?.phoneOrEmail || undefined,
+          businessName: managedVenue.name || accountName.trim(),
+          email: managedVenue.email || undefined,
         }),
       });
       const subData = await subRes.json().catch(() => ({}));
@@ -311,9 +421,9 @@ export default function VenueOwnerPortalPage() {
       setSavedBank(nextBank);
 
       const supabase = (await import('@/services/supabaseClient')).getSupabaseClient();
-      let authedUserId = currentUser?.isRegistered ? currentUser.id : undefined;
-      let authedEmail = currentUser?.phoneOrEmail || undefined;
-      let authedName = currentUser?.isRegistered ? currentUser.name : activeVenue.name;
+      let authedUserId = managedVenue.id || undefined;
+      let authedEmail = managedVenue.email || undefined;
+      let authedName = managedVenue.name || accountName.trim();
       if (supabase) {
         const { data: uData } = await supabase.auth
           .updateUser({ data: { venue_payout_bank: nextBank } })
@@ -358,8 +468,8 @@ export default function VenueOwnerPortalPage() {
     }
   };
 
-  // Handle password change
-  const handleChangePassword = (e: React.FormEvent) => {
+  // Handle password change via Supabase Auth
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
       setPasswordNotice('Please enter your current password.');
@@ -373,11 +483,35 @@ export default function VenueOwnerPortalPage() {
       setPasswordNotice('New passwords do not match.');
       return;
     }
-    setPasswordNotice('Password updated successfully.');
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setTimeout(() => setPasswordNotice(null), 3000);
+    try {
+      const { getSupabaseClient } = await import('@/services/supabaseClient');
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) {
+          setPasswordNotice(error.message || 'Could not update password.');
+          return;
+        }
+      }
+      setPasswordNotice('Password updated successfully.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => setPasswordNotice(null), 3000);
+    } catch {
+      setPasswordNotice('Failed to update password. Please try again.');
+    }
+  };
+
+  const handleVenueSignOut = async () => {
+    try {
+      const { getSupabaseClient } = await import('@/services/supabaseClient');
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+    } catch {}
+    router.push('/login?role=venue');
   };
 
   return (
@@ -408,55 +542,10 @@ export default function VenueOwnerPortalPage() {
 
           <span className="h-4 w-px bg-zinc-200 dark:bg-zinc-800 shrink-0 mx-0.5" />
 
-          {/* Custom Venue Dropdown Pill */}
-          <div className="relative min-w-0">
-            <button
-              type="button"
-              onClick={() => setIsVenueDropdownOpen(!isVenueDropdownOpen)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100/80 dark:bg-zinc-800/80 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 border border-zinc-200/60 dark:border-zinc-700/60 text-[12px] font-semibold text-zinc-800 dark:text-zinc-200 transition-colors cursor-pointer max-w-[170px] sm:max-w-[220px]"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-              <span className="truncate">{activeVenue.name}</span>
-              <ChevronDown className="w-3 h-3 text-zinc-400 shrink-0 ml-0.5" />
-            </button>
-
-            {isVenueDropdownOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setIsVenueDropdownOpen(false)}
-                />
-                <div className="absolute left-0 mt-1.5 w-60 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl py-1 z-40 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="px-3 py-1.5 border-b border-zinc-100 dark:border-zinc-800 text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
-                    Select Managed Venue
-                  </div>
-                  {venues.map((v) => {
-                    const isSelected = v.id === activeVenue.id;
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveVenueId(v.id);
-                          setIsVenueDropdownOpen(false);
-                        }}
-                        className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 font-bold'
-                            : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
-                        }`}
-                      >
-                        <div className="min-w-0 truncate">
-                          <div className="truncate">{v.name}</div>
-                          <div className="text-[10px] text-zinc-400 font-normal">{v.city} • ID: {v.id}</div>
-                        </div>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
+          {/* Authenticated Venue Badge */}
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100/80 dark:bg-zinc-800/80 border border-zinc-200/60 dark:border-zinc-700/60 text-[12px] font-semibold text-zinc-800 dark:text-zinc-200 max-w-[170px] sm:max-w-[220px]">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="truncate">{managedVenue.name || 'Venue Portal'}</span>
           </div>
         </div>
 
@@ -470,7 +559,7 @@ export default function VenueOwnerPortalPage() {
           {/* Standalone Sign Out Button */}
           <button
             type="button"
-            onClick={() => router.push('/login?role=venue')}
+            onClick={handleVenueSignOut}
             title="Sign Out of Venue Portal"
             className="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-rose-50 dark:hover:bg-rose-950/20 text-zinc-400 hover:text-rose-500 hover:border-rose-300 dark:hover:border-rose-900 flex items-center justify-center transition-colors cursor-pointer"
           >
@@ -503,7 +592,7 @@ export default function VenueOwnerPortalPage() {
                   <span>{timeFilter === 'day' ? "Tonight's Commission" : `${timeFilter === 'week' ? 'Weekly' : 'Monthly'} Commission`}</span>
                 </span>
                 <span className="text-[11px] font-mono text-zinc-300 font-semibold bg-zinc-950/70 backdrop-blur-md border border-white/15 px-2.5 py-1 rounded-full">
-                  {activeVenue.commissionSplit.venuePercentage}% Split
+                  {managedVenue.commissionSplit.venuePercentage}% Split
                 </span>
               </div>
 
@@ -528,14 +617,14 @@ export default function VenueOwnerPortalPage() {
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-zinc-950/60 backdrop-blur-md border border-white/10">
-                    <span className="text-[10px] text-zinc-400 block font-medium">DJ Share ({activeVenue.commissionSplit.djPercentage}%)</span>
+                    <span className="text-[10px] text-zinc-400 block font-medium">DJ Share ({managedVenue.commissionSplit.djPercentage}%)</span>
                     <span className="text-xs font-bold text-emerald-400 tabular-nums mt-0.5 block">
                       ₦{djCut.toLocaleString()}
                     </span>
                   </div>
 
                   <div className="p-2.5 rounded-xl bg-zinc-950/60 backdrop-blur-md border border-white/10">
-                    <span className="text-[10px] text-zinc-400 block font-medium">Platform ({activeVenue.commissionSplit.platformPercentage}%)</span>
+                    <span className="text-[10px] text-zinc-400 block font-medium">Platform ({managedVenue.commissionSplit.platformPercentage}%)</span>
                     <span className="text-xs font-bold text-zinc-300 tabular-nums mt-0.5 block">
                       ₦{platformFee.toLocaleString()}
                     </span>
@@ -572,49 +661,66 @@ export default function VenueOwnerPortalPage() {
                 <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                   Active Resident DJ
                 </span>
-                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  On Deck
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-zinc-900 to-zinc-700 flex items-center justify-center text-white font-bold text-sm ring-1 ring-black/[0.06] dark:ring-white/10 shadow-sm flex-shrink-0">
-                    {activeDj.name?.replace(/DJ\s*/i, '').slice(0, 2).toUpperCase() || 'DJ'}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-sm text-zinc-900 dark:text-white truncate">
-                      {activeDj.name}
-                    </h3>
-                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                      {activeDj.handle} • Booth Code: <strong className="font-mono text-zinc-700 dark:text-zinc-200">{activeDj.liveSession?.passcode || 'SKY99'}</strong>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="text-right flex-shrink-0">
-                  <span className="text-xs font-bold text-zinc-900 dark:text-white block tabular-nums">
-                    ₦{(activeDj.liveSession?.basePrice || 5000).toLocaleString()}
+                {activeDj ? (
+                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    On Deck
                   </span>
-                  <span className="text-[10px] text-zinc-400 block">base/song</span>
-                </div>
+                ) : (
+                  <span className="text-[11px] text-zinc-400 font-medium">No DJ assigned</span>
+                )}
               </div>
 
-              <div className="grid grid-cols-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 text-center text-xs">
-                <div>
-                  <span className="text-[10px] text-zinc-400 block">Accepted</span>
-                  <span className="font-bold text-zinc-800 dark:text-zinc-200 mt-0.5 block">{totalRequestsCount}</span>
+              {activeDj ? (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-zinc-900 to-zinc-700 flex items-center justify-center text-white font-bold text-sm ring-1 ring-black/[0.06] dark:ring-white/10 shadow-sm flex-shrink-0">
+                        {activeDj.name?.replace(/DJ\s*/i, '').slice(0, 2).toUpperCase() || 'DJ'}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm text-zinc-900 dark:text-white truncate">
+                          {activeDj.name}
+                        </h3>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                          {activeDj.handle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right flex-shrink-0">
+                      <span className="text-xs font-bold text-zinc-900 dark:text-white block tabular-nums">
+                        ₦{(activeDj.liveSession?.basePrice || 5000).toLocaleString()}
+                      </span>
+                      <span className="text-[10px] text-zinc-400 block">base/song</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 pt-3 border-t border-zinc-100 dark:border-zinc-800 text-center text-xs">
+                    <div>
+                      <span className="text-[10px] text-zinc-400 block">Accepted</span>
+                      <span className="font-bold text-zinc-800 dark:text-zinc-200 mt-0.5 block">{totalRequestsCount}</span>
+                    </div>
+                    <div className="border-x border-zinc-100 dark:border-zinc-800">
+                      <span className="text-[10px] text-zinc-400 block">Queue</span>
+                      <span className="font-bold text-zinc-800 dark:text-zinc-200 mt-0.5 block">{venueRequests.filter(r => r.status === 'waiting').length}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-zinc-400 block">Fulfillment</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 block">{fulfillmentText}</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="py-4 text-center space-y-2">
+                  <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    No resident DJ registered yet
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Open the Resident DJs tab to add your venue&apos;s first DJ.
+                  </p>
                 </div>
-                <div className="border-x border-zinc-100 dark:border-zinc-800">
-                  <span className="text-[10px] text-zinc-400 block">Queue</span>
-                  <span className="font-bold text-zinc-800 dark:text-zinc-200 mt-0.5 block">{venueRequests.filter(r => r.status === 'waiting').length}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-zinc-400 block">Fulfillment</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 block">100%</span>
-                </div>
-              </div>
+              )}
             </div>
 
             {/* LIVE VIP REQUESTS FEED */}
@@ -640,7 +746,7 @@ export default function VenueOwnerPortalPage() {
                         <div className="text-[13px] font-bold text-zinc-900 dark:text-white truncate">
                           {req.song?.title || 'Club Anthem'}{' '}
                           <span className="text-xs font-normal text-zinc-400">
-                            • {req.song?.artist || activeDj.name}
+                            • {req.song?.artist || req.djName || 'Resident DJ'}
                           </span>
                         </div>
                         <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center gap-1.5">
@@ -659,7 +765,7 @@ export default function VenueOwnerPortalPage() {
                           ₦{(req.total || req.amount || 5000).toLocaleString()}
                         </div>
                         <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          +₦{Math.round((req.total || req.amount || 5000) * (activeVenue.commissionSplit.venuePercentage / 100)).toLocaleString()} club cut
+                          +₦{Math.round((req.total || req.amount || 0) * (managedVenue.commissionSplit.venuePercentage / 100)).toLocaleString()} club cut
                         </div>
                       </div>
                     </div>
@@ -694,13 +800,13 @@ export default function VenueOwnerPortalPage() {
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Resident DJ Roster</h3>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  {djs.filter((d) => d.currentVenue?.name === activeVenue.name).length} registered performers for this club
+                  {venueDjs.length} registered performers for this club
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => {
-                  setNewDjPasscode(`SKY${Math.floor(10 + Math.random() * 90)}`);
+                  setNewDjPasscode('');
                   setShowRegisterDjModal(true);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-[#27382b] hover:bg-[#1e2c21] text-white text-xs font-bold flex items-center gap-1.5 transition-all border border-[#445d49]/70 shadow-[0_2px_10px_rgba(30,44,33,0.3)] hover:shadow-[0_4px_14px_rgba(30,44,33,0.4)] cursor-pointer shrink-0"
@@ -712,14 +818,22 @@ export default function VenueOwnerPortalPage() {
 
             {/* DJ LIST WITH PREMIUM VIP CARDS */}
             <div className="space-y-3">
-              {djs
-                .filter((d) => d.currentVenue?.name === activeVenue.name)
-                .map((dj) => {
-                const isOnDeck = dj.id === activeDj.id;
+              {venueDjs.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-zinc-50 dark:bg-zinc-900/40 border border-dashed border-zinc-200 dark:border-zinc-800 text-center space-y-2">
+                  <Headphones className="w-8 h-8 text-zinc-400 mx-auto opacity-40" />
+                  <p className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                    No resident DJs registered yet
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Click &ldquo;Register DJ&rdquo; above to add performers to your venue roster.
+                  </p>
+                </div>
+              ) : venueDjs.map((dj) => {
+                const isOnDeck = activeDj?.id === dj.id;
                 // Calculate DJ-specific request volume and venue commission
                 const djRequests = requests.filter((r) => r.djId === dj.id);
                 const djGross = djRequests.reduce((sum, r) => sum + (r.amount || 0), 0);
-                const venueCut = Math.round(djGross * ((activeVenue.commissionSplit?.venuePercentage || 20) / 100));
+                const venueCut = Math.round(djGross * ((managedVenue.commissionSplit?.venuePercentage || 20) / 100));
                 const djInitials = dj.name?.replace(/DJ\s*/i, '').slice(0, 2).toUpperCase() || 'DJ';
 
                 return (
@@ -834,16 +948,6 @@ export default function VenueOwnerPortalPage() {
                           <div className="flex items-center gap-1.5 mt-1 flex-wrap text-[11px]">
                             <span className={isOnDeck ? 'text-white/80 font-medium' : 'text-zinc-400 font-medium'}>
                               {dj.handle}
-                            </span>
-                            <span className={isOnDeck ? 'text-white/40' : 'text-zinc-500 dark:text-zinc-600'}>•</span>
-                            <span
-                              className={`text-[9.5px] px-2 py-0.5 rounded-md font-mono font-bold tracking-wider whitespace-nowrap ${
-                                isOnDeck
-                                  ? 'bg-[#17221a] text-white border border-white/15 shadow-inner'
-                                  : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300'
-                              }`}
-                            >
-                              Code: {dj.liveSession?.passcode || 'SKY99'}
                             </span>
                           </div>
                         </div>
@@ -1110,7 +1214,7 @@ export default function VenueOwnerPortalPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-base text-white tracking-tight">
-                      {currentUser?.isRegistered ? currentUser.name : activeVenue.name}
+                      {managedVenue.name || 'Venue Partner'}
                     </h3>
                     <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-300 bg-white/10 px-2 py-0.5 rounded-full border border-white/15">
                       <ShieldCheck className="w-2.5 h-2.5" />
@@ -1118,7 +1222,7 @@ export default function VenueOwnerPortalPage() {
                     </span>
                   </div>
                   <p className="text-xs text-white/70 mt-0.5">
-                    {activeVenue.city} • Registered Venue Host Account
+                    {managedVenue.city} • Registered Venue Host Account
                   </p>
                 </div>
               </div>
@@ -1127,16 +1231,13 @@ export default function VenueOwnerPortalPage() {
                 <div>
                   <span className="text-[10px] text-white/60 uppercase tracking-wider block font-medium">Operator Portal ID</span>
                   <span className="font-mono font-bold text-white mt-0.5 block">
-                    {currentUser?.isRegistered ? currentUser.id.slice(0, 12) : activeVenue.id}
+                    {managedVenue.id ? managedVenue.id.slice(0, 12) : '—'}
                   </span>
                 </div>
                 <div>
                   <span className="text-[10px] text-white/60 uppercase tracking-wider block font-medium">Assigned Subaccount</span>
                   <span className="font-mono font-bold text-emerald-300 mt-0.5 block">
-                    {savedBank?.subaccountCode ||
-                      savedBank?.recipientCode ||
-                      activeVenue.paystackSubaccountCode ||
-                      'Not configured'}
+                    {managedVenue.paystackSubaccountCode || 'Not configured'}
                   </span>
                 </div>
               </div>
@@ -1263,7 +1364,7 @@ export default function VenueOwnerPortalPage() {
             {/* LOG OUT BUTTON */}
             <button
               type="button"
-              onClick={() => router.push('/login?role=venue')}
+              onClick={handleVenueSignOut}
               className="w-full h-11 rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
@@ -1469,7 +1570,7 @@ export default function VenueOwnerPortalPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-zinc-900 dark:text-white">Register Resident DJ</h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Add DJ to {activeVenue.name} roster</p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Add DJ to {managedVenue.name || 'your venue'} roster</p>
                 </div>
               </div>
               <button
@@ -1491,7 +1592,8 @@ export default function VenueOwnerPortalPage() {
                   ? (newDjHandle.startsWith('@') ? newDjHandle : `@${newDjHandle}`)
                   : `@dj${newDjName.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
 
-                const cleanPasscode = newDjPasscode.trim().toUpperCase() || `SKY${Math.floor(10 + Math.random() * 90)}`;
+                const cleanPasscode = newDjPasscode.trim().toUpperCase();
+                const venueDisplayName = managedVenue.name || 'Live Venue';
 
                 const newDjObj = {
                   id: `dj-${Date.now().toString(36)}`,
@@ -1499,21 +1601,21 @@ export default function VenueOwnerPortalPage() {
                   handle: cleanHandle,
                   avatarUrl: '/brand-logo-circle.png',
                   bannerUrl: 'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1600&auto=format&fit=crop',
-                  bio: `Resident DJ performing at ${activeVenue.name}.`,
+                  bio: `Resident DJ performing at ${venueDisplayName}.`,
                   genres: newDjGenres.split(',').map((g: string) => g.trim()).filter(Boolean),
                   rating: 5.0,
                   totalSets: 0,
                   currentVenue: {
-                    name: activeVenue.name,
-                    city: activeVenue.city || 'Lagos',
+                    name: venueDisplayName,
+                    city: managedVenue.city || 'Lagos',
                     distance: 'Live Booth',
-                    address: activeVenue.address,
+                    address: managedVenue.address,
                     lat: 6.4281,
                     lng: 3.4219,
                   },
                   liveSession: {
                     id: `session-${Date.now()}`,
-                    title: `${newDjName.trim()} Live at ${activeVenue.name}`,
+                    title: `${newDjName.trim()} Live at ${venueDisplayName}`,
                     startTime: '10:00 PM',
                     endTime: '04:00 AM',
                     isAcceptingRequests: true,
@@ -1551,7 +1653,7 @@ export default function VenueOwnerPortalPage() {
                     window.dispatchEvent(new Event('storage'));
                   } catch {}
 
-                  setDjSuccessNotice(`${newDjObj.name} registered successfully! Passcode: ${cleanPasscode}`);
+                  setDjSuccessNotice(`${newDjObj.name} registered successfully!`);
                   setShowRegisterDjModal(false);
                   setNewDjName('');
                   setNewDjHandle('');
@@ -1581,34 +1683,17 @@ export default function VenueOwnerPortalPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
-                    Handle
-                  </label>
-                  <input
-                    type="text"
-                    value={newDjHandle}
-                    onChange={(e) => setNewDjHandle(e.target.value)}
-                    placeholder="@djname"
-                    className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
-                    Booth Passcode
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      required
-                      value={newDjPasscode}
-                      onChange={(e) => setNewDjPasscode(e.target.value.toUpperCase())}
-                      placeholder="SKY99"
-                      className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-mono uppercase text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    />
-                  </div>
-                </div>
+              <div>
+                <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">
+                  Handle
+                </label>
+                <input
+                  type="text"
+                  value={newDjHandle}
+                  onChange={(e) => setNewDjHandle(e.target.value)}
+                  placeholder="@djname"
+                  className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
               </div>
 
               <div>
@@ -1634,8 +1719,8 @@ export default function VenueOwnerPortalPage() {
                   </label>
                   <input
                     type="number"
-                    step="500"
-                    min="1000"
+                    step="1"
+                    min="500"
                     value={newDjBasePrice}
                     onChange={(e) => setNewDjBasePrice(Number(e.target.value))}
                     className="w-full h-10 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -1646,7 +1731,7 @@ export default function VenueOwnerPortalPage() {
                     Club Share Cut
                   </label>
                   <div className="w-full h-10 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30 flex items-center text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                    {activeVenue.commissionSplit?.venuePercentage || 20}% Auto-Routed
+                    {managedVenue.commissionSplit?.venuePercentage || 20}% Auto-Routed
                   </div>
                 </div>
               </div>

@@ -6,7 +6,10 @@ import {
 
 export async function GET(request: NextRequest) {
   try {
-    const venueId = request.nextUrl.searchParams.get('venueId')?.trim() || 'venue-skyline';
+    const venueId = request.nextUrl.searchParams.get('venueId')?.trim() || '';
+    if (!venueId) {
+      return NextResponse.json({ error: 'venueId query parameter is required' }, { status: 400 });
+    }
     const summary = await getVenueSettlementSummary(venueId);
 
     if (!summary) {
