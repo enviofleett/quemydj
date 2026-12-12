@@ -190,27 +190,59 @@ export default function VenueOwnerPortalPage() {
   const totalRequestsCount = Math.round(venueRequests.length * timeFactor);
 
   // Handle bank resolution & save
-  const handleResolveAndSaveBank = (e: React.FormEvent) => {
+  const handleResolveAndSaveBank = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsResolving(true);
-    setTimeout(() => {
+    try {
       const bank = banksList.find((b) => b.code === selectedBankCode) || {
         name: 'Verified Commercial Bank',
         code: selectedBankCode,
         slug: 'bank',
       };
-      setSavedBank({
+      let subaccountCode: string | undefined;
+      try {
+        const subRes = await fetch('/api/paystack/subaccount', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            businessName: (currentUser?.isRegistered ? currentUser.name : activeVenue.name) || accountName,
+            bankCode: selectedBankCode,
+            accountNumber,
+            percentageCharge: 0,
+            email: currentUser?.phoneOrEmail || undefined,
+          }),
+        });
+        if (subRes.ok) {
+          const subData = await subRes.json();
+          subaccountCode = subData.subaccountCode || subData.subaccount_code;
+        }
+      } catch {}
+
+      const nextBank: SavedVenueBank & { subaccountCode?: string } = {
         bankName: bank.name,
         bankCode: bank.code,
         accountNumber,
         accountName: accountName.toUpperCase(),
         verified: true,
-      });
-      setIsResolving(false);
+        ...(subaccountCode ? { subaccountCode } : {}),
+      };
+      setSavedBank(nextBank);
+
+      const supabase = (await import('@/services/supabaseClient')).getSupabaseClient();
+      if (supabase) {
+        await supabase.auth.updateUser({ data: { venue_payout_bank: nextBank } }).catch(() => {});
+      }
+
       setIsBankModalOpen(false);
-      setBankSaveNotice('Settlement bank account updated successfully.');
-      setTimeout(() => setBankSaveNotice(null), 3000);
-    }, 600);
+      setBankSaveNotice(
+        subaccountCode
+          ? `Settlement bank & Paystack subaccount (${subaccountCode}) saved!`
+          : 'Settlement bank account updated successfully.'
+      );
+      setTimeout(() => setBankSaveNotice(null), 4000);
+    } finally {
+      setIsResolving(false);
+    }
   };
 
   // Handle password change
@@ -988,7 +1020,9 @@ export default function VenueOwnerPortalPage() {
                 <div>
                   <span className="text-[10px] text-white/60 uppercase tracking-wider block font-medium">Assigned Subaccount</span>
                   <span className="font-mono font-bold text-emerald-300 mt-0.5 block">
-                    {activeVenue.paystackSubaccountCode || 'Not configured'}
+                    {(savedBank as (SavedVenueBank & { subaccountCode?: string }) | null)?.subaccountCode ||
+                      activeVenue.paystackSubaccountCode ||
+                      'Not configured'}
                   </span>
                 </div>
               </div>
