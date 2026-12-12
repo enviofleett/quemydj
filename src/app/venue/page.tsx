@@ -1152,7 +1152,25 @@ export default function VenueOwnerPortalPage() {
                 </label>
                 <select
                   value={selectedBankCode}
-                  onChange={(e) => setSelectedBankCode(e.target.value)}
+                  onChange={async (e) => {
+                    const code = e.target.value;
+                    setSelectedBankCode(code);
+                    if (accountNumber.length === 10 && code) {
+                      setIsResolving(true);
+                      try {
+                        const res = await fetch('/api/paystack/resolve-account', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ accountNumber, bankCode: code }),
+                        });
+                        if (res.ok) {
+                          const data = await res.json();
+                          if (data.accountName) setAccountName(data.accountName);
+                        }
+                      } catch {}
+                      setIsResolving(false);
+                    }
+                  }}
                   className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-transparent dark:border-zinc-700 rounded-xl text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
                   {banksList.map((b) => (
@@ -1178,13 +1196,15 @@ export default function VenueOwnerPortalPage() {
                     if (num.length === 10 && selectedBankCode) {
                       setIsResolving(true);
                       try {
-                        const res = await fetch(
-                          `/api/paystack/resolve-account?account_number=${encodeURIComponent(num)}&bank_code=${encodeURIComponent(selectedBankCode)}`
-                        );
+                        const res = await fetch('/api/paystack/resolve-account', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ accountNumber: num, bankCode: selectedBankCode }),
+                        });
                         if (res.ok) {
                           const data = await res.json();
-                          if (data.account_name) {
-                            setAccountName(data.account_name);
+                          if (data.accountName) {
+                            setAccountName(data.accountName);
                           }
                         }
                       } catch {}
