@@ -976,6 +976,51 @@ export default function VenueOwnerPortalPage() {
                             <span className={isOnDeck ? 'text-white/80 font-medium' : 'text-zinc-400 font-medium'}>
                               {dj.handle}
                             </span>
+                            {(dj as { email?: string }).email && (
+                              <>
+                                <span className={isOnDeck ? 'text-white/40' : 'text-zinc-300 dark:text-zinc-600'}>•</span>
+                                <span className={isOnDeck ? 'text-white/75 truncate' : 'text-zinc-500 dark:text-zinc-400 truncate'}>
+                                  {(dj as { email?: string }).email}
+                                </span>
+                              </>
+                            )}
+                            {(dj as { phone?: string }).phone && (
+                              <>
+                                <span className={isOnDeck ? 'text-white/40' : 'text-zinc-300 dark:text-zinc-600'}>•</span>
+                                <span className={isOnDeck ? 'text-white/75' : 'text-zinc-500 dark:text-zinc-400'}>
+                                  {(dj as { phone?: string }).phone}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-1.5 flex-wrap text-[10px] font-mono">
+                            <span
+                              className={`px-1.5 py-0.5 rounded-md ${
+                                isOnDeck
+                                  ? 'bg-white/15 text-emerald-300'
+                                  : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                              }`}
+                            >
+                              Club {managedVenue.commissionSplit?.venuePercentage ?? 20}%
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded-md ${
+                                isOnDeck
+                                  ? 'bg-white/10 text-white/90'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                              }`}
+                            >
+                              DJ {managedVenue.commissionSplit?.djPercentage ?? 50}%
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded-md ${
+                                isOnDeck
+                                  ? 'bg-white/10 text-white/70'
+                                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400'
+                              }`}
+                            >
+                              Platform {managedVenue.commissionSplit?.platformPercentage ?? 30}%
+                            </span>
                           </div>
                         </div>
                       </div>
