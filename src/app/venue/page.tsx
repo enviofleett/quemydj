@@ -1172,7 +1172,25 @@ export default function VenueOwnerPortalPage() {
                   maxLength={10}
                   required
                   value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
+                  onChange={async (e) => {
+                    const num = e.target.value.replace(/\D/g, '');
+                    setAccountNumber(num);
+                    if (num.length === 10 && selectedBankCode) {
+                      setIsResolving(true);
+                      try {
+                        const res = await fetch(
+                          `/api/paystack/resolve-account?account_number=${encodeURIComponent(num)}&bank_code=${encodeURIComponent(selectedBankCode)}`
+                        );
+                        if (res.ok) {
+                          const data = await res.json();
+                          if (data.account_name) {
+                            setAccountName(data.account_name);
+                          }
+                        }
+                      } catch {}
+                      setIsResolving(false);
+                    }
+                  }}
                   placeholder="0123456789"
                   className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-transparent dark:border-zinc-700 rounded-xl text-xs font-mono text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
@@ -1187,7 +1205,7 @@ export default function VenueOwnerPortalPage() {
                   required
                   value={accountName}
                   onChange={(e) => setAccountName(e.target.value)}
-                  placeholder="e.g. SKYLINE ROOFTOP ENTERPRISES"
+                  placeholder="Auto-resolved from Paystack"
                   className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-transparent dark:border-zinc-700 rounded-xl text-xs font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
