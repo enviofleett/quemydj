@@ -44,10 +44,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const normalizedRole = role === 'dj' ? 'dj' : role === 'agent' ? 'agent' : 'guest';
+    const normalizedRole =
+      role === 'dj' ? 'dj' : role === 'agent' ? 'agent' : role === 'venue' ? 'venue' : 'guest';
     const displayName =
       name?.trim() ||
-      (normalizedRole === 'dj' ? 'Resident DJ' : normalizedRole === 'agent' ? 'Onboarding Officer' : 'Club Guest');
+      (normalizedRole === 'dj'
+        ? 'Resident DJ'
+        : normalizedRole === 'agent'
+          ? 'Onboarding Officer'
+          : normalizedRole === 'venue'
+            ? 'Venue Partner'
+            : 'Club Guest');
 
     // Create user with email pre-confirmed so guests and resident DJs can test seamlessly
     const { data, error } = await serviceClient.auth.admin.createUser({
@@ -206,6 +213,19 @@ export async function POST(req: Request) {
           to: email.trim().toLowerCase(),
           subject: welcomeEmail.subject,
           html: welcomeEmail.html,
+        });
+      } else if (normalizedRole === 'venue') {
+        const appUrl =
+          process.env.NEXT_PUBLIC_APP_URL ||
+          'https://www.quemydj.com';
+        await sendQueMyDJEmail({
+          to: email.trim().toLowerCase(),
+          subject: 'Welcome to QueMyDJ — Your Venue Portal is Ready',
+          html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111827;">
+            <h2 style="margin:0 0 12px;">Welcome, ${displayName}!</h2>
+            <p style="margin:0 0 16px;line-height:1.6;">Your <strong>QueMyDJ Venue Partner</strong> account is active. You can now manage your resident DJs, set venue/DJ commission splits, and track live booth earnings.</p>
+            <a href="${appUrl}/venue" style="display:inline-block;padding:12px 20px;background:#059669;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;">Open Venue Portal →</a>
+          </div>`,
         });
       } else {
         const welcomeEmail = generateGuestWelcomeEmail({
