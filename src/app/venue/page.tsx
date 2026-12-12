@@ -65,6 +65,8 @@ interface SavedVenueBank {
   accountNumber: string;
   accountName: string;
   verified: boolean;
+  subaccountCode?: string;
+  recipientCode?: string;
 }
 
 // Dedicated Naira (₦) Vector Icon matching Lucide icon specifications (24x24 viewBox, stroke-width 2, stroke-linecap round)
@@ -127,6 +129,21 @@ export default function VenueOwnerPortalPage() {
   const [accountName, setAccountName] = useState('');
   const [isResolving, setIsResolving] = useState(false);
   const [bankSaveNotice, setBankSaveNotice] = useState<string | null>(null);
+  const [bankModalError, setBankModalError] = useState<string | null>(null);
+
+  const openBankModal = () => {
+    setBankModalError(null);
+    if (savedBank) {
+      setSelectedBankCode(savedBank.bankCode || '');
+      setAccountNumber(savedBank.accountNumber || '');
+      setAccountName(savedBank.accountName || '');
+    } else {
+      setSelectedBankCode('');
+      setAccountNumber('');
+      setAccountName('');
+    }
+    setIsBankModalOpen(true);
+  };
 
   // State: Password change
   const [currentPassword, setCurrentPassword] = useState('');
@@ -161,7 +178,7 @@ export default function VenueOwnerPortalPage() {
     { name: 'Stanbic IBTC Bank', code: '221', slug: 'stanbic-ibtc' },
   ]);
 
-  // Load banks list dynamically if available
+  // Load banks list dynamically and hydrate saved venue payout bank from Supabase
   useEffect(() => {
     fetch('/api/paystack/banks')
       .then((res) => res.json())
@@ -171,7 +188,46 @@ export default function VenueOwnerPortalPage() {
         }
       })
       .catch(() => {});
-  }, []);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const { getSupabaseClient } = await import('@/services/supabaseClient');
+        const supabase = getSupabaseClient();
+        if (!supabase) return;
+        const { data } = await supabase.auth.getUser();
+        const u = data?.user;
+        if (!u || cancelled) return;
+
+        const metaBank = u.user_metadata?.venue_payout_bank as SavedVenueBank | undefined;
+        if (metaBank && metaBank.accountNumber) {
+          setSavedBank(metaBank);
+        }
+
+        // Also check `public.venues` record in case subaccountCode was provisioned there
+        const vRes = await fetch(`/api/venue?venueId=${encodeURIComponent(u.id)}`);
+        if (vRes.ok && !cancelled) {
+          const vData = await vRes.json();
+          const row = Array.isArray(vData?.venues) ? vData.venues[0] : null;
+          if (row && (row.bankDetails?.accountNumber || row.paystackSubaccountCode)) {
+            setSavedBank((prev) => ({
+              bankName: prev?.bankName || row.bankDetails?.bankName || 'Verified Bank',
+              bankCode: prev?.bankCode || row.bankDetails?.bankCode || '',
+              accountNumber: prev?.accountNumber || row.bankDetails?.accountNumber || '',
+              accountName: prev?.accountName || row.bankDetails?.accountName || '',
+              verified: true,
+              subaccountCode: prev?.subaccountCode || row.paystackSubaccountCode || undefined,
+              recipientCode: prev?.recipientCode || row.paystackRecipientCode || undefined,
+            }));
+          }
+        }
+      } catch {}
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id]);
 
   // Filter requests based on time filter
   const venueRequests = requests.filter(
@@ -192,6 +248,21 @@ export default function VenueOwnerPortalPage() {
   // Handle bank resolution & save
   const handleResolveAndSaveBank = async (e: React.FormEvent) => {
     e.preventDefault();
+    setBankModalError(null);
+
+    if (!selectedBankCode) {
+      setBankModalError('Please select a clearing bank.');
+      return;
+    }
+    if (accountNumber.length !== 10) {
+      setBankModalError('Please enter a valid 10-digit NUBAN account number.');
+      return;
+    }
+    if (!accountName.trim()) {
+      setBankModalError('Verified account holder name is required.');
+      return;
+    }
+
     setIsResolving(true);
     try {
       const bank = banksList.find((b) => b.code === selectedBankCode) || {
@@ -199,49 +270,89 @@ export default function VenueOwnerPortalPage() {
         code: selectedBankCode,
         slug: 'bank',
       };
-      let subaccountCode: string | undefined;
-      try {
-        const subRes = await fetch('/api/paystack/recipient', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: (currentUser?.isRegistered ? currentUser.name : activeVenue.name) || accountName,
-            businessName: (currentUser?.isRegistered ? currentUser.name : activeVenue.name) || accountName,
-            bankCode: selectedBankCode,
-            accountNumber,
-            percentageCharge: 0,
-            type: 'venue',
-            email: currentUser?.phoneOrEmail || undefined,
-          }),
-        });
-        if (subRes.ok) {
-          const subData = await subRes.json();
-          subaccountCode = subData.subaccountCode || subData.subaccount_code;
-        }
-      } catch {}
 
-      const nextBank: SavedVenueBank & { subaccountCode?: string } = {
-        bankName: bank.name,
-        bankCode: bank.code,
-        accountNumber,
-        accountName: accountName.toUpperCase(),
+      const subRes = await fetch('/api/paystack/recipient', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'venue',
+          bankCode: selectedBankCode,
+          bankName: bank.name,
+          accountNumber,
+          accountName: accountName.trim(),
+          businessName:
+            (currentUser?.isRegistered ? currentUser.name : activeVenue.name) ||
+            accountName.trim(),
+          email: currentUser?.phoneOrEmail || undefined,
+        }),
+      });
+      const subData = await subRes.json().catch(() => ({}));
+      if (!subRes.ok) {
+        setBankModalError(
+          subData?.error || 'Paystack could not register this bank account. Please check details.'
+        );
+        return;
+      }
+
+      const subaccountCode: string | undefined =
+        subData.subaccountCode || subData.subaccount_code || undefined;
+      const recipientCode: string | undefined =
+        subData.recipientCode || subData.recipient_code || undefined;
+
+      const nextBank: SavedVenueBank = {
+        bankName: subData.bankName || bank.name,
+        bankCode: subData.bankCode || bank.code,
+        accountNumber: subData.accountNumber || accountNumber,
+        accountName: (subData.accountName || accountName).toUpperCase(),
         verified: true,
         ...(subaccountCode ? { subaccountCode } : {}),
+        ...(recipientCode ? { recipientCode } : {}),
       };
       setSavedBank(nextBank);
 
       const supabase = (await import('@/services/supabaseClient')).getSupabaseClient();
+      let authedUserId = currentUser?.isRegistered ? currentUser.id : undefined;
+      let authedEmail = currentUser?.phoneOrEmail || undefined;
+      let authedName = currentUser?.isRegistered ? currentUser.name : activeVenue.name;
       if (supabase) {
-        await supabase.auth.updateUser({ data: { venue_payout_bank: nextBank } }).catch(() => {});
+        const { data: uData } = await supabase.auth
+          .updateUser({ data: { venue_payout_bank: nextBank } })
+          .catch(() => ({ data: null }));
+        if (uData?.user) {
+          authedUserId = uData.user.id;
+          authedEmail = uData.user.email || authedEmail;
+          authedName = uData.user.user_metadata?.name || authedName;
+        }
+      }
+
+      // Persist Paystack subaccount & recipient to `public.venues` so live commission splits work
+      if (authedUserId) {
+        await fetch('/api/venue', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            venueId: authedUserId,
+            venueName: authedName,
+            ownerName: authedName,
+            ownerEmail: authedEmail,
+            bankDetails: nextBank,
+            paystackSubaccountCode: subaccountCode,
+            paystackRecipientCode: recipientCode,
+          }),
+        }).catch(() => {});
       }
 
       setIsBankModalOpen(false);
       setBankSaveNotice(
         subaccountCode
           ? `Settlement bank & Paystack subaccount (${subaccountCode}) saved!`
-          : 'Settlement bank account updated successfully.'
+          : recipientCode
+            ? `Settlement bank & Paystack recipient (${recipientCode}) saved!`
+            : 'Settlement bank account updated successfully.'
       );
       setTimeout(() => setBankSaveNotice(null), 4000);
+    } catch {
+      setBankModalError('Network error while registering bank account with Paystack.');
     } finally {
       setIsResolving(false);
     }
@@ -880,7 +991,7 @@ export default function VenueOwnerPortalPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsBankModalOpen(true)}
+                  onClick={openBankModal}
                   className="px-2.5 py-1 rounded-lg bg-[#27382b] hover:bg-[#1e2c21] text-white text-[11px] font-bold flex items-center gap-1 transition-all border border-[#445d49]/70 cursor-pointer"
                 >
                   <Pencil className="w-2.5 h-2.5 text-emerald-300" />
@@ -1022,7 +1133,8 @@ export default function VenueOwnerPortalPage() {
                 <div>
                   <span className="text-[10px] text-white/60 uppercase tracking-wider block font-medium">Assigned Subaccount</span>
                   <span className="font-mono font-bold text-emerald-300 mt-0.5 block">
-                    {(savedBank as (SavedVenueBank & { subaccountCode?: string }) | null)?.subaccountCode ||
+                    {savedBank?.subaccountCode ||
+                      savedBank?.recipientCode ||
                       activeVenue.paystackSubaccountCode ||
                       'Not configured'}
                   </span>
@@ -1041,7 +1153,7 @@ export default function VenueOwnerPortalPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsBankModalOpen(true)}
+                  onClick={openBankModal}
                   className="px-2.5 py-1 rounded-lg bg-[#27382b] hover:bg-[#1e2c21] text-white text-[11px] font-bold flex items-center gap-1 transition-all border border-[#445d49]/70 cursor-pointer"
                 >
                   <Pencil className="w-2.5 h-2.5 text-emerald-300" />
@@ -1209,6 +1321,7 @@ export default function VenueOwnerPortalPage() {
                   }}
                   className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-transparent dark:border-zinc-700 rounded-xl text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 >
+                  <option value="">Select clearing bank...</option>
                   {banksList.map((b) => (
                     <option key={b.code} value={b.code}>
                       {b.name}
@@ -1265,6 +1378,13 @@ export default function VenueOwnerPortalPage() {
                   className="w-full px-3 py-2 bg-zinc-100 dark:bg-zinc-800 border border-transparent dark:border-zinc-700 rounded-xl text-xs font-medium text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
+
+              {bankModalError && (
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-[11px] text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{bankModalError}</span>
+                </div>
+              )}
 
               <div className="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />

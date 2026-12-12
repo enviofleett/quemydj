@@ -9,9 +9,10 @@ export async function POST(req: Request) {
     const accountNumber = String(body.accountNumber || '').replace(/\D/g, '');
     const bankCode = String(body.bankCode || '').trim();
     const bankName = String(body.bankName || '').trim();
-    const accountName = String(body.accountName || '').trim();
+    const accountName = String(body.accountName || body.name || body.businessName || '').trim();
+    const businessName = String(body.businessName || accountName).trim();
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const role = String(body.role || 'dj').trim();
+    const role = String(body.role || body.type || 'dj').trim();
 
     if (accountNumber.length !== 10 || !bankCode || !accountName) {
       return NextResponse.json(
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
         success: true,
         mode: 'simulation',
         recipientCode: `RCP_SIM_${bankCode}_${accountNumber.slice(-4)}`,
+        subaccountCode: `ACCT_SIM_${bankCode}_${accountNumber.slice(-4)}`,
         bankName,
         bankCode,
         accountNumber,
@@ -81,16 +83,32 @@ export async function POST(req: Request) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          business_name: accountName,
+          business_name: businessName || accountName,
           settlement_bank: bankCode,
           account_number: accountNumber,
           percentage_charge: 10, // Platform retains remainder
-          description: `QueMyDJ Payout Subaccount - ${accountName}`,
+          description: `QueMyDJ Payout Subaccount (${role}) - ${businessName || accountName}`,
         }),
       });
       const subData = await subRes.json().catch(() => null);
       if (subRes.ok && subData?.status && subData.data?.subaccount_code) {
         subaccountCode = subData.data.subaccount_code;
+      } else {
+        console.warn('[Paystack Subaccount] Create non-OK:', subData?.message || subRes.status);
+        // Fallback: check if a subaccount already exists for this NUBAN on Paystack
+        const listRes = await fetch('https://api.paystack.co/subaccount?perPage=50', {
+          headers: { Authorization: `Bearer ${secretKey}` },
+        });
+        const listData = await listRes.json().catch(() => null);
+        if (listRes.ok && Array.isArray(listData?.data)) {
+          const existing = listData.data.find(
+            (item: { account_number?: string; subaccount_code?: string }) =>
+              String(item.account_number || '').trim() === accountNumber && item.subaccount_code
+          );
+          if (existing?.subaccount_code) {
+            subaccountCode = existing.subaccount_code;
+          }
+        }
       }
     } catch (subErr) {
       console.warn('[Paystack Subaccount] Optional auto-provision error:', subErr);

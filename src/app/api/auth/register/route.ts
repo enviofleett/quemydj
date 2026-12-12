@@ -136,6 +136,43 @@ export async function POST(req: Request) {
       }
     }
 
+    // If registering as a Venue Partner, automatically provision their venue record in Supabase
+    if (normalizedRole === 'venue' && data.user && serviceClient) {
+      const slugBase =
+        displayName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'venue';
+      const slug = `${slugBase}-${data.user.id.slice(0, 6)}`;
+      try {
+        await serviceClient.from('venues').upsert(
+          {
+            id: data.user.id,
+            name: displayName,
+            slug,
+            address: 'Main Lounge',
+            city: 'Lagos',
+            owner_name: displayName,
+            owner_email: email.trim().toLowerCase(),
+            bank_details: {},
+            status: 'active',
+          },
+          { onConflict: 'id' }
+        );
+        await serviceClient.from('venue_commission_splits').upsert(
+          {
+            venue_id: data.user.id,
+            venue_percentage: 20,
+            dj_percentage: 50,
+            platform_percentage: 30,
+          },
+          { onConflict: 'venue_id' }
+        );
+      } catch (venueErr) {
+        console.error('[auth/register] Failed to upsert Venue profile:', venueErr);
+      }
+    }
+
     // If registering as an Onboarding Agent, automatically provision their agent record
     if (normalizedRole === 'agent' && data.user) {
       const codeSuffix = Math.floor(100 + Math.random() * 900);
