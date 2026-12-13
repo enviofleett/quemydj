@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Volume2, VolumeX, X, ChevronRight, ChevronLeft, Sparkles, Play } from 'lucide-react';
+import { playTourVoice, stopTourVoice } from '@/utils/voiceTourAudio';
 
 interface TourStep {
   id: string;
@@ -52,6 +53,7 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
   const [stepIndex, setStepIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const highlightedElRef = useRef<HTMLElement | null>(null);
+  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const storageKey = djId ? `quemydj_dj_tour_done_${djId}` : 'quemydj_dj_tour_done';
 
@@ -75,9 +77,7 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
   }, []);
 
   const stopSpeech = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopTourVoice(activeAudioRef);
   }, []);
 
   const markDone = useCallback(() => {
@@ -96,17 +96,8 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
 
   const speakText = useCallback(
     (text: string) => {
-      if (isMuted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.02;
-      utterance.pitch = 1.0;
-      const voices = window.speechSynthesis.getVoices();
-      const preferred =
-        voices.find((v) => /en/i.test(v.lang) && /natural|samantha|google|daniel/i.test(v.name)) ||
-        voices.find((v) => /en/i.test(v.lang));
-      if (preferred) utterance.voice = preferred;
-      window.speechSynthesis.speak(utterance);
+      if (isMuted) return;
+      void playTourVoice(text, activeAudioRef);
     },
     [isMuted]
   );
