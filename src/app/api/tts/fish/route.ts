@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// Default Fish Audio deep male voice reference ID (can be overridden via FISH_AUDIO_VOICE_ID)
-const DEFAULT_DEEP_MALE_VOICE_ID = '802e3bc2b27e49c2995d23ef70e6ac89';
+// Default Fish Audio deep male voice reference ID (Brian) — can be overridden via FISH_AUDIO_VOICE_ID
+const DEFAULT_DEEP_MALE_VOICE_ID = 'c494e0005f3544f3b1bf98c6ffb4c645';
 
 export async function POST(req: NextRequest) {
   const apiKey = process.env.FISH_AUDIO_API_KEY?.trim() || process.env.FISHAUDIO_API_KEY?.trim();
@@ -27,14 +27,13 @@ export async function POST(req: NextRequest) {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        model: 's1',
       },
       body: JSON.stringify({
         text: cleanText,
         reference_id: referenceId,
         format: 'mp3',
-        mp3_bitrate: 128,
-        normalize: true,
+        latency: 'normal',
+        prosody: { speed: 1.05, volume: 0 },
       }),
     });
 
