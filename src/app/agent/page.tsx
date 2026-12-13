@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCueApp } from '@/context/CueAppContext';
 import { getSupabaseClient } from '@/services/supabaseClient';
+import { AgentVoiceTour } from '@/components/agent/AgentVoiceTour';
 import {
   Users,
   Award,
@@ -1173,6 +1174,7 @@ function AgentDashboardContent() {
           </div>
         </div>
       )}
+      <AgentVoiceTour agentId={agentData?.id} />
     </div>
   );
 }

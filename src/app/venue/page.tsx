@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCueApp } from '@/context/CueAppContext';
+import { VenueVoiceTour } from '@/components/venue/VenueVoiceTour';
 import {
   Building2,
   DollarSign,
@@ -1923,6 +1924,7 @@ export default function VenueOwnerPortalPage() {
       {/* 6. BOTTOM NAVIGATION BAR (Standalone Venue Navigation: Revenue, DJs, Settlement, Profile) */}
       <footer className="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-white/95 dark:bg-[#0c0d10]/95 backdrop-blur-xl border-t border-zinc-200 dark:border-zinc-800 h-16 px-4 flex items-center justify-around z-30">
         <button
+          data-tour="venue-tab-revenue"
           onClick={() => setActiveTab('revenue')}
           className={`flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
             activeTab === 'revenue' ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
@@ -1933,6 +1935,7 @@ export default function VenueOwnerPortalPage() {
         </button>
 
         <button
+          data-tour="venue-tab-djs"
           onClick={() => setActiveTab('djs')}
           className={`flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
             activeTab === 'djs' ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
@@ -1943,6 +1946,7 @@ export default function VenueOwnerPortalPage() {
         </button>
 
         <button
+          data-tour="venue-tab-settlement"
           onClick={() => setActiveTab('settlement')}
           className={`flex flex-col items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
             activeTab === 'settlement' ? 'text-zinc-950 dark:text-white' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
@@ -1962,6 +1966,7 @@ export default function VenueOwnerPortalPage() {
           <span>Profile</span>
         </button>
       </footer>
+      <VenueVoiceTour venueId={managedVenue.id} />
     </div>
   );
 }
