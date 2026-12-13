@@ -5,6 +5,7 @@ import { useCueApp } from '@/context/CueAppContext';
 import { DJ, Song } from '@/types';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { LiveQrCameraScanner } from '@/components/qr/LiveQrCameraScanner';
+import { GuestVoiceTour } from '@/components/guest/GuestVoiceTour';
 import { calculateQueueEta } from '@/utils/queueEta';
 import { Drawer } from 'vaul';
 import {
@@ -36,7 +37,7 @@ import Link from 'next/link';
 import confetti from 'canvas-confetti';
 
 export default function MobileSocialHomePage() {
-  const { currentDj, djs, songs, requests, createRequest, provideRequestFeedback, themeMode, toggleThemeMode } = useCueApp();
+  const { currentDj, currentUser, djs, songs, requests, createRequest, provideRequestFeedback, themeMode, toggleThemeMode } = useCueApp();
 
   // State: QR Scanner Sheet & DJ Profile Sheet
   const [showScannerModal, setShowScannerModal] = useState(false);
@@ -516,6 +517,7 @@ export default function MobileSocialHomePage() {
               )}
               <button
                 type="button"
+                data-tour="booth-connect"
                 onClick={() => setShowScannerModal(true)}
                 className="h-8 px-3 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-[12px] font-semibold whitespace-nowrap flex items-center gap-1.5 transition-colors cursor-pointer"
               >
@@ -555,6 +557,7 @@ export default function MobileSocialHomePage() {
 
                 <button
                   type="button"
+                  data-tour="booth-request-btn"
                   onClick={() => handleSimulateScan(connectedDj)}
                   className="w-full h-10 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
@@ -1381,6 +1384,7 @@ export default function MobileSocialHomePage() {
           </Drawer.Content>
         </Drawer.Portal>
       </Drawer.Root>
+      <GuestVoiceTour userId={currentUser?.id} isRegistered={currentUser?.isRegistered} />
     </div>
   );
 }
