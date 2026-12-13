@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { CueAppProvider } from '@/context/CueAppContext';
 import { MainShell } from '@/components/layout/MainShell';
+import { WhatsAppSupportButton } from '@/components/common/WhatsAppSupportButton';
 
 export const metadata: Metadata = {
   title: 'QueMyDJ — Powered by Zenbeatz | Influence the DJ Playlist Live',
@@ -77,6 +78,7 @@ export default function RootLayout({
       >
         <CueAppProvider>
           <MainShell>{children}</MainShell>
+          <WhatsAppSupportButton />
         </CueAppProvider>
       </body>
     </html>
