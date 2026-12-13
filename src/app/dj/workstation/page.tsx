@@ -12,6 +12,7 @@ import { RequestQueuePanel } from '@/components/dj/RequestQueuePanel';
 import { MusicLibraryPanel } from '@/components/dj/MusicLibraryPanel';
 import { FinancesWalletView } from '@/components/dj/FinancesWalletView';
 import { StudioSettingsProfileView } from '@/components/dj/StudioSettingsProfileView';
+import { DjVoiceTour } from '@/components/dj/DjVoiceTour';
 import {
   Play,
   Pause,
@@ -310,6 +311,7 @@ export default function DJBoothConsolePage() {
                 <button
                   key={tab.id}
                   type="button"
+                  data-tour={`dj-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   className={`py-3 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors flex items-center gap-2 cursor-pointer border-b-2 ${
                     isActive
@@ -459,6 +461,7 @@ export default function DJBoothConsolePage() {
           </div>
         </div>
       )}
+      <DjVoiceTour djId={currentDj?.id} isAuthenticated={isDjAuthenticated} />
     </div>
   );
 }
