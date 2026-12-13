@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Volume2, VolumeX, X, ChevronRight, ChevronLeft, Sparkles, Play } from 'lucide-react';
-import { playTourVoice, stopTourVoice } from '@/utils/voiceTourAudio';
+import React, { useState, useEffect, useCallback } from 'react';
+import { X, ChevronRight, ChevronLeft, Sparkles, Play } from 'lucide-react';
 
 interface TourStep {
   id: string;
@@ -39,8 +38,6 @@ export const AgentVoiceTour: React.FC<AgentVoiceTourProps> = ({ agentId }) => {
   const [showOptIn, setShowOptIn] = useState(false);
   const [isActive, setIsActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const storageKey = agentId ? `quemydj_agent_tour_done_${agentId}` : 'quemydj_agent_tour_done';
 
@@ -55,10 +52,6 @@ export const AgentVoiceTour: React.FC<AgentVoiceTourProps> = ({ agentId }) => {
     } catch {}
   }, [agentId, storageKey]);
 
-  const stopSpeech = useCallback(() => {
-    stopTourVoice(activeAudioRef);
-  }, []);
-
   const markDone = useCallback(() => {
     try {
       localStorage.setItem(storageKey, 'true');
@@ -66,35 +59,10 @@ export const AgentVoiceTour: React.FC<AgentVoiceTourProps> = ({ agentId }) => {
   }, [storageKey]);
 
   const endTour = useCallback(() => {
-    stopSpeech();
     setIsActive(false);
     setShowOptIn(false);
     markDone();
-  }, [stopSpeech, markDone]);
-
-  const speakText = useCallback(
-    (text: string) => {
-      if (isMuted) return;
-      void playTourVoice(text, activeAudioRef);
-    },
-    [isMuted]
-  );
-
-  useEffect(() => {
-    if (!isActive) return;
-    const step = AGENT_TOUR_STEPS[stepIndex];
-    if (!step) return;
-    speakText(step.script);
-    return () => {
-      stopSpeech();
-    };
-  }, [isActive, stepIndex, speakText, stopSpeech]);
-
-  useEffect(() => {
-    return () => {
-      stopSpeech();
-    };
-  }, [stopSpeech]);
+  }, [markDone]);
 
   const startTour = () => {
     setShowOptIn(false);
@@ -114,7 +82,7 @@ export const AgentVoiceTour: React.FC<AgentVoiceTourProps> = ({ agentId }) => {
             <div>
               <h4 className="text-xs font-bold text-white">Welcome to the Agent Portal!</h4>
               <p className="text-[11px] text-zinc-300 leading-snug mt-0.5">
-                Want a quick 40-second voice tour on onboarding DJs &amp; earning referral commissions?
+                Want a quick 40-second tour on onboarding DJs &amp; earning referral commissions?
               </p>
             </div>
           </div>
@@ -142,7 +110,7 @@ export const AgentVoiceTour: React.FC<AgentVoiceTourProps> = ({ agentId }) => {
             className="flex-1 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Start Voice Tour</span>
+            <span>Start Tour</span>
           </button>
         </div>
       </div>
@@ -158,34 +126,16 @@ export const AgentVoiceTour: React.FC<AgentVoiceTourProps> = ({ agentId }) => {
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-zinc-950 text-white border border-emerald-500/50 shadow-2xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
-          Agent Voice Tour • {stepIndex + 1} / {AGENT_TOUR_STEPS.length}
+          Agent Tour • {stepIndex + 1} / {AGENT_TOUR_STEPS.length}
         </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              const nextMuted = !isMuted;
-              setIsMuted(nextMuted);
-              if (nextMuted) {
-                stopSpeech();
-              } else {
-                speakText(step.script);
-              }
-            }}
-            aria-label={isMuted ? 'Unmute voice' : 'Mute voice'}
-            className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-300 cursor-pointer"
-          >
-            {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-400" />}
-          </button>
-          <button
-            type="button"
-            onClick={endTour}
-            aria-label="Close voice tour"
-            className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={endTour}
+          aria-label="Close tour"
+          className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       <div>

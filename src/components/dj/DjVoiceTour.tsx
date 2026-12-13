@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Volume2, VolumeX, X, ChevronRight, ChevronLeft, Sparkles, Play } from 'lucide-react';
-import { playTourVoice, stopTourVoice } from '@/utils/voiceTourAudio';
+import { X, ChevronRight, ChevronLeft, Sparkles, Play } from 'lucide-react';
 
 interface TourStep {
   id: string;
@@ -51,9 +50,7 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
   const [showOptIn, setShowOptIn] = useState(false);
   const [isActive, setIsActive] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
   const highlightedElRef = useRef<HTMLElement | null>(null);
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const storageKey = djId ? `quemydj_dj_tour_done_${djId}` : 'quemydj_dj_tour_done';
 
@@ -76,10 +73,6 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
     }
   }, []);
 
-  const stopSpeech = useCallback(() => {
-    stopTourVoice(activeAudioRef);
-  }, []);
-
   const markDone = useCallback(() => {
     try {
       localStorage.setItem(storageKey, 'true');
@@ -87,20 +80,11 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
   }, [storageKey]);
 
   const endTour = useCallback(() => {
-    stopSpeech();
     clearHighlight();
     setIsActive(false);
     setShowOptIn(false);
     markDone();
-  }, [stopSpeech, clearHighlight, markDone]);
-
-  const speakText = useCallback(
-    (text: string) => {
-      if (isMuted) return;
-      void playTourVoice(text, activeAudioRef);
-    },
-    [isMuted]
-  );
+  }, [clearHighlight, markDone]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -117,20 +101,13 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
         highlightedElRef.current = el;
       }
     }
-
-    speakText(step.script);
-
-    return () => {
-      stopSpeech();
-    };
-  }, [isActive, stepIndex, clearHighlight, speakText, stopSpeech]);
+  }, [isActive, stepIndex, clearHighlight]);
 
   useEffect(() => {
     return () => {
-      stopSpeech();
       clearHighlight();
     };
-  }, [stopSpeech, clearHighlight]);
+  }, [clearHighlight]);
 
   const startTour = () => {
     setShowOptIn(false);
@@ -150,7 +127,7 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
             <div>
               <h4 className="text-xs font-bold text-white">Welcome to your DJ Workstation!</h4>
               <p className="text-[11px] text-zinc-300 leading-snug mt-0.5">
-                Want a quick 45-second voice tour on setting up payouts, sharing your QR code &amp; taking paid requests?
+                Want a quick 45-second tour on setting up payouts, sharing your QR code &amp; taking paid requests?
               </p>
             </div>
           </div>
@@ -178,7 +155,7 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
             className="flex-1 h-9 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             <Play className="w-3.5 h-3.5 fill-current" />
-            <span>Start Voice Tour</span>
+            <span>Start Tour</span>
           </button>
         </div>
       </div>
@@ -194,34 +171,16 @@ export const DjVoiceTour: React.FC<DjVoiceTourProps> = ({ djId, isAuthenticated 
     <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-zinc-950 text-white border border-emerald-500/50 shadow-2xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
-          DJ Voice Tour • {stepIndex + 1} / {DJ_TOUR_STEPS.length}
+          DJ Tour • {stepIndex + 1} / {DJ_TOUR_STEPS.length}
         </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              const nextMuted = !isMuted;
-              setIsMuted(nextMuted);
-              if (nextMuted) {
-                stopSpeech();
-              } else {
-                speakText(step.script);
-              }
-            }}
-            aria-label={isMuted ? 'Unmute voice' : 'Mute voice'}
-            className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-300 cursor-pointer"
-          >
-            {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-400" />}
-          </button>
-          <button
-            type="button"
-            onClick={endTour}
-            aria-label="Close voice tour"
-            className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={endTour}
+          aria-label="Close tour"
+          className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       <div>
