@@ -505,6 +505,13 @@ export default function MobileSocialHomePage() {
             )}
 
             <div className="flex items-center gap-1.5">
+              <Link
+                href="/djs"
+                className="h-8 px-2.5 rounded-lg bg-zinc-950/65 hover:bg-zinc-900/85 backdrop-blur-md border border-white/15 text-zinc-200 text-[11.5px] font-medium whitespace-nowrap flex items-center gap-1 transition-colors"
+              >
+                <Search className="w-3 h-3" />
+                <span>Directory</span>
+              </Link>
               {connectedDj && (
                 <button
                   type="button"
