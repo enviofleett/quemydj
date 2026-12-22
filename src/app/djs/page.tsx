@@ -330,22 +330,32 @@ export default function DjDirectoryPage() {
                   </div>
                 </div>
 
-                {/* Footer: Rate + CTA */}
-                <div className="px-4 py-3 border-t border-[var(--dj-border)] flex items-center justify-between gap-2 bg-[var(--dj-bg-card-subtle)]">
-                  <div>
-                    <span className="text-[10px] text-[var(--dj-text-muted)] block">From</span>
-                    <span className="text-xs font-bold font-mono text-[var(--dj-text-primary)]">
+                {/* Footer: Rate + Full-Width CTA */}
+                <div className="px-4 py-3 border-t border-[var(--dj-border)] space-y-2.5 bg-[var(--dj-bg-card-subtle)]">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[11px] text-[var(--dj-text-muted)]">Base Rate</span>
+                    <span className="font-bold font-mono text-[var(--dj-text-primary)]">
                       ₦{basePrice.toLocaleString()}/track
                     </span>
                   </div>
 
-                  <Link
-                    href={isLive ? `/booth?dj=${encodeURIComponent(dj.id)}` : `/djs/${dj.id}`}
-                    className="h-8 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center gap-1 transition-colors"
-                  >
-                    <span>{isLive ? 'Open Booth' : 'View Profile'}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/djs/${dj.id}`}
+                      className="flex-1 h-9 px-3 rounded-xl border border-[var(--dj-border)] bg-[var(--dj-bg-card)] hover:border-emerald-500/50 text-[var(--dj-text-primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <span>View Profile</span>
+                    </Link>
+                    {isLive && (
+                      <Link
+                        href={`/booth?dj=${encodeURIComponent(dj.id)}`}
+                        className="flex-1 h-9 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <span>Open Booth</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
             );
