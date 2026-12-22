@@ -211,61 +211,6 @@ export default function DJProfilePage({ params }: { params: Promise<{ djId: stri
         </div>
       )}
 
-      {/* Live Session Queue Snapshot for Guests */}
-      <div className="bg-[#101622] border border-[#233044] rounded-2xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white flex items-center gap-2">
-            <span>Session Queue Activity</span>
-            <span className="text-xs text-slate-400 font-normal">
-              ({djRequests.length} recent submissions)
-            </span>
-          </h3>
-          <span className="text-[11px] text-slate-400">Updated in real-time</span>
-        </div>
-
-        {djRequests.length === 0 ? (
-          <p className="text-xs text-slate-500 text-center py-4">
-            No requests have been submitted yet. Be the first to start the party!
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {djRequests.slice(0, 4).map((req) => (
-              <div
-                key={req.id}
-                className="p-3 rounded-xl bg-[#151e2b] border border-[#233044] flex items-center justify-between gap-3 text-xs"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={req.song.coverUrl}
-                    alt={req.song.title}
-                    className="w-10 h-10 rounded-lg object-cover flex-shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="font-bold text-white truncate">{req.song.title}</div>
-                    <div className="text-[11px] text-slate-400 truncate">{req.song.artist}</div>
-                  </div>
-                </div>
-
-                <div className="flex-shrink-0">
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                      req.status === 'playing'
-                        ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
-                        : req.status === 'accepted'
-                        ? 'bg-blue-500/20 text-blue-400 border-blue-500/40'
-                        : req.status === 'played'
-                        ? 'bg-slate-700/30 text-slate-400 border-slate-700'
-                        : 'bg-amber-500/20 text-amber-400 border-amber-500/40'
-                    }`}
-                  >
-                    {req.status.toUpperCase()}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
   );
 }
