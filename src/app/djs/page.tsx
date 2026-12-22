@@ -239,97 +239,113 @@ export default function DjDirectoryPage() {
             return (
               <div
                 key={dj.id}
-                className="rounded-2xl bg-[var(--dj-bg-card)] border border-[var(--dj-border)] p-4 flex flex-col justify-between gap-4 hover:border-emerald-500/40 transition-colors"
+                className="rounded-2xl bg-[var(--dj-bg-card)] border border-[var(--dj-border)] overflow-hidden flex flex-col justify-between hover:border-emerald-500/40 transition-colors"
               >
-                <div className="space-y-3">
-                  {/* Top: Avatar + Name + Status */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
+                <div>
+                  {/* Cover Banner */}
+                  <div className="relative h-24 bg-zinc-900 overflow-hidden">
+                    <img
+                      src={
+                        dj.bannerUrl ||
+                        'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?q=80&w=1200&auto=format&fit=crop'
+                      }
+                      alt=""
+                      className="w-full h-full object-cover opacity-80"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+
+                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md ${
+                          isLive
+                            ? 'bg-emerald-500/90 text-zinc-950'
+                            : 'bg-black/60 text-white/90 border border-white/15'
+                        }`}
+                      >
+                        {isLive ? 'Live Now' : 'Available'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleShareProfile(dj.id, dj.name)}
+                        title="Share DJ Profile"
+                        className="w-7 h-7 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15 flex items-center justify-center backdrop-blur-md cursor-pointer"
+                      >
+                        {copiedId === dj.id ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Share2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Overlapping Avatar + Identity */}
+                  <div className="px-4 pb-4">
+                    <div className="flex items-end justify-between -mt-8 mb-2.5 relative z-10">
                       <img
                         src={dj.avatarUrl || '/brand-logo-circle.png'}
                         alt={dj.name}
-                        className="w-12 h-12 rounded-full object-cover border border-[var(--dj-border)] shrink-0"
+                        className="w-16 h-16 rounded-full object-cover border-[3px] border-[var(--dj-bg-card)] bg-zinc-900 shadow-md"
                       />
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-[var(--dj-text-primary)] truncate">
-                          {dj.name}
-                        </h3>
-                        <p className="text-[11px] text-[var(--dj-text-muted)] truncate">{dj.handle}</p>
-                      </div>
+                      {distanceMeters !== null && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono font-bold text-[10px]">
+                          {formatDistance(distanceMeters)}
+                        </span>
+                      )}
                     </div>
 
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 ${
-                        isLive
-                          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-zinc-500/10 text-[var(--dj-text-muted)] border border-[var(--dj-border)]'
-                      }`}
-                    >
-                      {isLive ? 'Live Now' : 'Available'}
-                    </span>
-                  </div>
+                    <div className="space-y-2">
+                      <div>
+                        <h3 className="text-base font-bold text-[var(--dj-text-primary)] truncate leading-tight">
+                          {dj.name}
+                        </h3>
+                        <p className="text-xs text-[var(--dj-text-muted)] truncate">{dj.handle}</p>
+                      </div>
 
-                  {/* Location & Distance */}
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--dj-text-secondary)]">
-                    <span className="inline-flex items-center gap-1 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span className="truncate">
-                        {dj.currentVenue?.city || 'Lagos'}
-                        {dj.currentVenue?.name ? ` · ${dj.currentVenue.name}` : ''}
-                      </span>
-                    </span>
+                      {dj.bio && (
+                        <p className="text-xs text-[var(--dj-text-secondary)] line-clamp-2 leading-relaxed">
+                          {dj.bio}
+                        </p>
+                      )}
 
-                    {distanceMeters !== null && (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-mono font-bold text-[10px] shrink-0">
-                        {formatDistance(distanceMeters)}
-                      </span>
-                    )}
-                  </div>
+                      <div className="flex items-center gap-1 text-[11px] text-[var(--dj-text-muted)]">
+                        <MapPin className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span className="truncate">
+                          {dj.currentVenue?.city || 'Lagos'}
+                          {dj.currentVenue?.name ? ` · ${dj.currentVenue.name}` : ''}
+                        </span>
+                      </div>
 
-                  {/* Genres */}
-                  <div className="flex flex-wrap gap-1.5">
-                    {(dj.genres || []).slice(0, 3).map((g) => (
-                      <span
-                        key={g}
-                        className="px-2 py-0.5 rounded-md bg-[var(--dj-bg-control)] text-[10px] font-medium text-[var(--dj-text-secondary)]"
-                      >
-                        {g}
-                      </span>
-                    ))}
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {(dj.genres || []).slice(0, 3).map((g) => (
+                          <span
+                            key={g}
+                            className="px-2 py-0.5 rounded-full bg-[var(--dj-bg-control)] text-[10px] font-medium text-[var(--dj-text-secondary)]"
+                          >
+                            {g}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                {/* Footer: Rate + Actions */}
-                <div className="pt-3 border-t border-[var(--dj-border)] flex items-center justify-between gap-2">
+                {/* Footer: Rate + CTA */}
+                <div className="px-4 py-3 border-t border-[var(--dj-border)] flex items-center justify-between gap-2 bg-[var(--dj-bg-card-subtle)]">
                   <div>
-                    <span className="text-[10px] text-[var(--dj-text-muted)] block">Base Rate</span>
+                    <span className="text-[10px] text-[var(--dj-text-muted)] block">From</span>
                     <span className="text-xs font-bold font-mono text-[var(--dj-text-primary)]">
-                      ₦{basePrice.toLocaleString()}
+                      ₦{basePrice.toLocaleString()}/track
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleShareProfile(dj.id, dj.name)}
-                      title="Share DJ Profile"
-                      className="h-8 px-2.5 rounded-lg border border-[var(--dj-border)] hover:bg-[var(--dj-bg-control)] text-[var(--dj-text-secondary)] text-xs flex items-center gap-1 cursor-pointer"
-                    >
-                      {copiedId === dj.id ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      ) : (
-                        <Share2 className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-
-                    <Link
-                      href={isLive ? `/booth?dj=${encodeURIComponent(dj.id)}` : `/djs/${dj.id}`}
-                      className="h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center gap-1 transition-colors"
-                    >
-                      <span>{isLive ? 'Open Booth' : 'View Profile'}</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </Link>
-                  </div>
+                  <Link
+                    href={isLive ? `/booth?dj=${encodeURIComponent(dj.id)}` : `/djs/${dj.id}`}
+                    className="h-8 px-3.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold flex items-center gap-1 transition-colors"
+                  >
+                    <span>{isLive ? 'Open Booth' : 'View Profile'}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
                 </div>
               </div>
             );
