@@ -36,11 +36,11 @@ export default function DJProfilePage({ params }: { params: Promise<{ djId: stri
       {/* Back button */}
       <div className="flex items-center justify-between">
         <Link
-          href="/discover"
+          href="/djs"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#131b26] border border-[#233044] text-xs font-semibold text-slate-300 hover:text-white transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
-          <span>Back to Discover</span>
+          <span>Back to Directory</span>
         </Link>
 
         <button
