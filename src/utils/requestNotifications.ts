@@ -21,22 +21,29 @@ function buildTrackUrl(referenceCode: string): string {
   return `${getAppBaseUrl()}/requests?ref=${encodeURIComponent(referenceCode)}`;
 }
 
+export interface RequestNotificationOptions {
+  queuePosition?: number;
+}
+
 export function buildRequestStatusWhatsAppMessage(
   request: SongRequest,
-  status: GuestNotifiableStatus
+  status: GuestNotifiableStatus,
+  options?: RequestNotificationOptions
 ): string {
   const songLabel = `${request.song.title} — ${request.song.artist}`;
   const trackUrl = buildTrackUrl(request.referenceCode);
 
   if (status === 'accepted') {
-    return [
+    const lines = [
       `*Request Accepted!* 🎧`,
       ``,
       `Hi ${request.guestName}, *${request.djName}* accepted your request for *${songLabel}* at ${request.venueName}.`,
-      `Ref: ${request.referenceCode}`,
-      ``,
-      `Track your queue spot: ${trackUrl}`,
-    ].join('\n');
+    ];
+    if (options?.queuePosition && options.queuePosition > 0) {
+      lines.push(`Queue position: *#${options.queuePosition}* on the playlist`);
+    }
+    lines.push(`Ref: ${request.referenceCode}`, ``, `Track your queue spot: ${trackUrl}`);
+    return lines.join('\n');
   }
 
   return [
@@ -51,7 +58,8 @@ export function buildRequestStatusWhatsAppMessage(
 
 export function buildRequestStatusEmail(
   request: SongRequest,
-  status: GuestNotifiableStatus
+  status: GuestNotifiableStatus,
+  options?: RequestNotificationOptions
 ): { subject: string; html: string } {
   const songTitle = escapeHtml(request.song.title);
   const songArtist = escapeHtml(request.song.artist);
@@ -73,6 +81,11 @@ export function buildRequestStatusEmail(
   const badge = isPlaying ? 'NOW PLAYING' : 'ACCEPTED';
   const accent = isPlaying ? '#10b981' : '#09090b';
 
+  const queuePositionLine =
+    !isPlaying && options?.queuePosition && options.queuePosition > 0
+      ? `<p style="margin: 0 0 12px; font-size: 13px; color: #09090b;">Queue position: <strong>#${options.queuePosition}</strong> on the playlist</p>`
+      : '';
+
   const html = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #e4e4e7; border-radius: 16px;">
       <div style="display: inline-block; padding: 4px 10px; border-radius: 999px; background: ${accent}; color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; margin-bottom: 16px;">
@@ -82,6 +95,7 @@ export function buildRequestStatusEmail(
       <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #3f3f46;">
         Hi ${guestName}, ${bodyCopy}
       </p>
+      ${queuePositionLine}
       <p style="margin: 0 0 20px; font-size: 12px; color: #71717a;">
         Reference: <strong style="color: #09090b;">${ref}</strong>
       </p>
@@ -103,7 +117,8 @@ export function buildRequestStatusEmail(
  */
 export async function notifyGuestRequestStatusChange(
   request: SongRequest,
-  status: GuestNotifiableStatus
+  status: GuestNotifiableStatus,
+  options?: RequestNotificationOptions
 ): Promise<{
   whatsappSent: boolean;
   emailSent: boolean;
@@ -114,13 +129,13 @@ export async function notifyGuestRequestStatusChange(
 
   if (request.guestPhone?.trim()) {
     whatsappIndex = tasks.length;
-    const message = buildRequestStatusWhatsAppMessage(request, status);
+    const message = buildRequestStatusWhatsAppMessage(request, status, options);
     tasks.push(sendWhatsAppMessage(request.guestPhone.trim(), message));
   }
 
   if (request.guestEmail?.trim()) {
     emailIndex = tasks.length;
-    const { subject, html } = buildRequestStatusEmail(request, status);
+    const { subject, html } = buildRequestStatusEmail(request, status, options);
     tasks.push(
       sendQueMyDJEmail({
         to: request.guestEmail.trim(),

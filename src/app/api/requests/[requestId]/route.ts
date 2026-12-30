@@ -4,9 +4,34 @@ import {
   createDisputeRecord,
   getSongRequestByIdOrRef,
   listDisputes,
+  listSongRequests,
   updateSongRequest,
 } from '@/services/serverDataStore';
+import { SongRequest } from '@/types';
 import { notifyGuestRequestStatusChange } from '@/utils/requestNotifications';
+
+const QUEUED_STATUSES: ReadonlySet<RequestStatus> = new Set([
+  'playing',
+  'ready_to_play',
+  'preparing',
+  'accepted',
+]);
+
+async function computeQueuePosition(target: SongRequest): Promise<number | null> {
+  if (!QUEUED_STATUSES.has(target.status) || !target.sessionId) {
+    return null;
+  }
+  const sessionRequests = await listSongRequests({ sessionId: target.sessionId });
+  const queued = sessionRequests
+    .filter((r) => QUEUED_STATUSES.has(r.status))
+    .sort((a, b) => {
+      if (a.status === 'playing' && b.status !== 'playing') return -1;
+      if (b.status === 'playing' && a.status !== 'playing') return 1;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+  const index = queued.findIndex((r) => r.id === target.id);
+  return index >= 0 ? index + 1 : null;
+}
 
 const VALID_STATUSES: ReadonlySet<RequestStatus> = new Set([
   'awaiting_payment',
@@ -34,7 +59,11 @@ export async function GET(
     if (!item) {
       return NextResponse.json({ error: 'Song request not found' }, { status: 404 });
     }
-    return NextResponse.json({ request: item });
+    const queuePosition = await computeQueuePosition(item);
+    return NextResponse.json({
+      request: item,
+      ...(queuePosition !== null ? { queuePosition } : {}),
+    });
   } catch (err) {
     console.error('[Request Detail API] GET error:', err);
     return NextResponse.json({ error: 'Failed to load request' }, { status: 500 });
@@ -78,6 +107,7 @@ export async function PATCH(
 
     // Notify guest via WhatsApp & Email on DJ status transitions to 'accepted' or 'playing'
     let notifications = undefined;
+    let queuePosition: number | null = null;
     if (
       updated &&
       body.status &&
@@ -85,7 +115,12 @@ export async function PATCH(
       (body.status === 'accepted' || body.status === 'playing')
     ) {
       try {
-        notifications = await notifyGuestRequestStatusChange(updated, body.status);
+        if (body.status === 'accepted') {
+          queuePosition = await computeQueuePosition(updated);
+        }
+        notifications = await notifyGuestRequestStatusChange(updated, body.status, {
+          queuePosition: queuePosition ?? undefined,
+        });
       } catch (notifyErr) {
         console.warn('[Request Detail API] Guest notification warning:', notifyErr);
       }
@@ -117,6 +152,7 @@ export async function PATCH(
     return NextResponse.json({
       status: 'updated',
       request: updated,
+      ...(queuePosition !== null ? { queuePosition } : {}),
       ...(notifications ? { notifications } : {}),
       ...(createdDispute ? { dispute: createdDispute } : {}),
     });
