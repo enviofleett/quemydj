@@ -102,6 +102,8 @@ export interface SongRequest {
   venueName: string;
   song: Song;
   guestName: string;
+  guestEmail?: string;
+  guestPhone?: string;
   guestNote?: string;
   amount: number;
   serviceFee: number;

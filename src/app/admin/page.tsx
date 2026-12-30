@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { AdminPaystackSetupCard } from '@/components/admin/AdminPaystackSetupCard';
+import { AdminWhatsAppSetupCard } from '@/components/admin/AdminWhatsAppSetupCard';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -2772,6 +2773,9 @@ export default function EnterpriseAdminDashboard() {
                     </div>
                   </div>
                 )}
+
+                {/* WhatsApp Baileys QR Pairing & Outbound Test */}
+                <AdminWhatsAppSetupCard />
 
                 {/* Email Templates Management & Editor Utility */}
                 <div className="rounded-2xl border border-zinc-200/90 bg-white p-5 shadow-xs space-y-4">

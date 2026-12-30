@@ -6,6 +6,7 @@ import {
   listDisputes,
   updateSongRequest,
 } from '@/services/serverDataStore';
+import { notifyGuestRequestStatusChange } from '@/utils/requestNotifications';
 
 const VALID_STATUSES: ReadonlySet<RequestStatus> = new Set([
   'awaiting_payment',
@@ -75,6 +76,21 @@ export async function PATCH(
 
     const updated = await updateSongRequest(requestId, updates);
 
+    // Notify guest via WhatsApp & Email on DJ status transitions to 'accepted' or 'playing'
+    let notifications = undefined;
+    if (
+      updated &&
+      body.status &&
+      body.status !== existing.status &&
+      (body.status === 'accepted' || body.status === 'playing')
+    ) {
+      try {
+        notifications = await notifyGuestRequestStatusChange(updated, body.status);
+      } catch (notifyErr) {
+        console.warn('[Request Detail API] Guest notification warning:', notifyErr);
+      }
+    }
+
     // Auto-open dispute record when guest reports a playback problem
     let createdDispute = null;
     if (body.feedbackGiven === 'reported_problem') {
@@ -101,6 +117,7 @@ export async function PATCH(
     return NextResponse.json({
       status: 'updated',
       request: updated,
+      ...(notifications ? { notifications } : {}),
       ...(createdDispute ? { dispute: createdDispute } : {}),
     });
   } catch (err) {
